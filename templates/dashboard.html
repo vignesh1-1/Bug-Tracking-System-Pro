@@ -1,0 +1,3288 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-role="manager">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BITS RADAR - Bug Tracker</title>
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    
+    <style>
+        /* --- VIEW TRANSITION OVERRIDES --- */
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+        
+        /* Ensure the new theme layer is always on top of the old one */
+        ::view-transition-old(root) {
+            z-index: 1;
+        }
+        ::view-transition-new(root) {
+            z-index: 9999;
+        }
+
+        /* Freezes standard CSS transitions during the circle sweep to prevent messy overlapping */
+        .theme-transitioning * {
+            transition: none !important;
+        }
+
+        :root {
+            --primary: #1d3557; --bg-color: #e5e5f7; --surface: #ffffff;
+            --text-main: #333333; --text-muted: #6b7280; --border: #eaebf0;
+            --sidebar-hover: #f3f4f6; --body-bg: #d1d5e6;
+            --main-bg: #ffffff; --insight-bg: linear-gradient(135deg, #8a9ffd, #b993f3, #8f92e8);
+            --card-border-color: #cccccc; 
+            --table-stripe-bg: rgba(0, 0, 0, 0.03); 
+            --grid-color: rgba(0, 0, 0, 0.12);
+        }
+
+        /* --- ROLE BASED THEMING & RESTRICTIONS --- */
+        [data-role="developer"] { --main-bg: #f4f8fb; --insight-bg: linear-gradient(135deg, #11998e, #38ef7d); }
+        [data-role="tester"] { --main-bg: #fff5f5; --insight-bg: linear-gradient(135deg, #FF416C, #FF4B2B); }
+        [data-role="viewer"] { --main-bg: #f8f9fa; --insight-bg: linear-gradient(135deg, #6b7280, #374151); }
+
+        [data-role="developer"] .admin-only, [data-role="tester"] .admin-only { display: none !important; }
+        [data-role="developer"] .manager-only, [data-role="tester"] .manager-only, [data-role="viewer"] .manager-only { display: none !important; }
+        [data-role="manager"] .developer-only, [data-role="tester"] .developer-only, [data-role="viewer"] .developer-only { display: none !important; }
+        [data-role="tester"] .tester-restricted { display: none !important; }
+        
+        /* GUEST / VIEWER RESTRICTIONS */
+        [data-role="viewer"] .admin-only, 
+        [data-role="viewer"] .edit-btn, 
+        [data-role="viewer"] .create-btn, 
+        [data-role="viewer"] .fix-btn,
+        [data-role="viewer"] .tester-restricted { display: none !important; }
+        [data-role="viewer"] .status-select { pointer-events: none; opacity: 0.7; }
+
+        /* --- THEME HELPER CLASSES --- */
+        .surface-bg { background-color: var(--surface) !important; color: var(--text-main) !important; }
+        .surface-btn { background-color: var(--surface) !important; color: var(--text-main) !important; border: 1px solid var(--border) !important; }
+        .disabled-input { background-color: #f8f9fa !important; color: var(--text-muted) !important; cursor: not-allowed; border-color: var(--border) !important; }
+
+        /* --- ULTRA DARK THEME OVERRIDES --- */
+        [data-theme="dark"] {
+            --primary: #3b82f6; --surface: #0a0a0a; --text-main: #e0e0e0; --text-muted: #888888;
+            --border: #333333; --sidebar-hover: #1a1a1a; --body-bg: #000000; --main-bg: #050505; 
+            --card-border-color: #ffffff; 
+            --table-stripe-bg: rgba(59, 130, 246, 0.08); 
+            --grid-color: rgba(255, 255, 255, 0.15);
+        }
+        [data-theme="dark"][data-role="developer"] { --main-bg: #030f14; }
+        [data-theme="dark"][data-role="tester"] { --main-bg: #140303; }
+        [data-theme="dark"][data-role="viewer"] { --main-bg: #111111; }
+        [data-theme="dark"] .top-bar, [data-theme="dark"] .sidebar { background: #0f0f0f; }
+        
+        [data-theme="dark"] .nav-item.active { background: #1a1a1a; color: var(--primary); }
+        [data-theme="dark"] .modal-content { background-color: #111111; color: var(--text-main); border: 1px solid var(--border); }
+        [data-theme="dark"] .form-control, 
+        [data-theme="dark"] .form-select, 
+        [data-theme="dark"] textarea.form-control,
+        [data-theme="dark"] .dropdown-menu { background-color: #1a1a1a !important; color: #fff !important; border-color: rgba(255,255,255,0.3) !important; }
+        
+        [data-theme="dark"] .disabled-input { background-color: #1a1a1a !important; color: rgba(255,255,255,0.6) !important; border-color: rgba(255,255,255,0.3) !important; }
+        [data-theme="dark"] .form-control::placeholder,
+        [data-theme="dark"] textarea.form-control::placeholder { color: rgba(255, 255, 255, 0.6) !important; }
+
+        [data-theme="dark"] .dropdown-item { color: var(--text-main) !important; }
+        [data-theme="dark"] .dropdown-item:hover { background-color: #333 !important; color: #fff !important;}
+        [data-theme="dark"] .btn-close { filter: invert(1); }
+        [data-theme="dark"] .nav-pills .nav-link { color: var(--text-muted); }
+        [data-theme="dark"] .nav-pills .nav-link.active { background-color: #1a1a1a; color: var(--primary); }
+
+        [data-theme="dark"] .app-window:not(.is-fullscreen) { border: 1px solid rgba(255, 255, 255, 0.5) !important; box-shadow: 0 0 25px rgba(255, 255, 255, 0.08) !important; }
+        [data-theme="dark"] .top-bar { border-bottom: 1px solid rgba(255, 255, 255, 0.4) !important; }
+        [data-theme="dark"] .sidebar { border-right: 1px solid rgba(255, 255, 255, 0.4) !important; }
+        [data-theme="dark"] .mobile-footer-profile { border-top: 1px solid rgba(255, 255, 255, 0.4) !important; }
+        [data-theme="dark"] .border, [data-theme="dark"] .border-top, [data-theme="dark"] .border-bottom, [data-theme="dark"] .border-start, [data-theme="dark"] .border-end { border-color: rgba(255, 255, 255, 0.3) !important; }
+        [data-theme="dark"] th, [data-theme="dark"] td { border-bottom-color: rgba(255, 255, 255, 0.15) !important; }
+        
+        [data-theme="dark"] .ql-editor { color: var(--text-main) !important; }
+        [data-theme="dark"] .ql-toolbar, [data-theme="dark"] .ql-container { border-color: rgba(255, 255, 255, 0.3) !important; }
+        [data-theme="dark"] .ql-stroke { stroke: var(--text-main) !important; }
+        [data-theme="dark"] .ql-fill { fill: var(--text-main) !important; }
+        [data-theme="dark"] .ql-picker { color: var(--text-main) !important; }
+
+        select.status-Open { background-color: #dcfce7 !important; color: #166534 !important; border-color: #bbf7d0 !important; }
+        select.status-InProgress { background-color: #fef9c3 !important; color: #854d0e !important; border-color: #fef08a !important; }
+        select.status-Paused { background-color: #fee2e2 !important; color: #991b1b !important; border-color: #fecaca !important; }
+        select.status-Resolved { background-color: #e0f2fe !important; color: #075985 !important; border-color: #bae6fd !important; }
+        select.status-Closed { background-color: #f3f4f6 !important; color: #1f2937 !important; border-color: #e5e7eb !important; }
+        select.status-PendingApproval { background-color: #ffedd5 !important; color: #9a3412 !important; border-color: #fdba74 !important; }
+        select.status-Recheck { background-color: #fce7f3 !important; color: #9d174d !important; border-color: #fbcfe8 !important; }
+
+        [data-theme="light"] .card-status-Open { background-color: #f0fdf4 !important; border-color: #bbf7d0 !important; } 
+        [data-theme="light"] .card-status-InProgress { background-color: #fefce8 !important; border-color: #fef08a !important;} 
+        [data-theme="light"] .card-status-Paused { background-color: #fef2f2 !important; border-color: #fecaca !important;} 
+        [data-theme="light"] .card-status-Resolved { background-color: #f0f9ff !important; border-color: #bae6fd !important;} 
+        [data-theme="light"] .card-status-Closed { background-color: #f3f4f6 !important; border-color: #e5e7eb !important;} 
+        [data-theme="light"] .card-status-PendingApproval { background-color: #fff7ed !important; border-color: #fed7aa !important; }
+        [data-theme="light"] .card-status-Recheck { background-color: #fdf2f8 !important; border-color: #fbcfe8 !important; }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        body { background-color: var(--body-bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; transition: padding 0.3s, background-color 0.3s; color: var(--text-main); }
+        body.is-fullscreen-body { padding: 0 !important; }
+
+        .text-main { color: var(--text-main) !important; }
+        .text-muted { color: var(--text-muted) !important; }
+        .bordered-card { border: 1px solid var(--card-border-color) !important; }
+        .hover-icon { transition: color 0.2s; }
+        .hover-icon:hover { color: var(--primary) !important; }
+
+        .app-window { width: 100%; max-width: 1400px; background: var(--surface); border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; height: 90vh; transition: all 0.3s; overflow: hidden; position: relative;}
+        .app-window.is-fullscreen { max-width: 100% !important; height: 100vh !important; border-radius: 0 !important; border: none !important; }
+
+        /* --- LOGIN SCREEN SPECIFIC STYLES --- */
+        #login-overlay { 
+            position: fixed; inset: 0; z-index: 11000; 
+            background-color: var(--body-bg);
+            background-image: linear-gradient(to right, var(--grid-color) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+            background-size: 40px 40px;
+            display: flex; justify-content: center; align-items: center; transition: opacity 0.4s ease; overflow: hidden; 
+        }
+        
+        #combinedCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        
+        .login-theme-toggle { position: absolute; top: 24px; right: 24px; z-index: 10; width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--border); background-color: var(--surface); color: var(--text-main); cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); transition: transform 0.2s, background-color 0.2s; display: flex; align-items: center; justify-content: center; }
+        .login-theme-toggle:hover { transform: scale(1.1); background-color: var(--sidebar-hover); }
+        .login-theme-toggle svg { width: 24px; height: 24px; }
+
+        .login-split-container { position: relative; z-index: 2; display: flex; width: 100%; max-width: 1200px; align-items: center; justify-content: center; gap: 60px; padding: 20px; }
+        .login-left { flex: 1; display: flex; justify-content: center; align-items: center; }
+        .login-image { max-width: 100%; height: auto; max-height: 85vh; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); border: 1px solid var(--border); background: var(--surface); }
+        .login-right { flex: 1; display: flex; justify-content: center; align-items: center; }
+        .login-box { background: var(--surface); padding: 40px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); text-align: center; border: 1px solid var(--border); }
+        [data-theme="dark"] .login-box { border-color: rgba(255,255,255,0.4) !important; }
+        
+        @media (max-width: 768px) {
+            .login-split-container { flex-direction: column; gap: 20px; }
+            .login-image { max-height: 200px; } 
+        }
+
+        .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface); z-index: 10; transition: all 0.3s; }
+        .mobile-toggle { display: none; font-size: 20px; cursor: pointer; color: var(--text-main); margin-right: 15px;}
+        .brand-container { display: flex; align-items: center; gap: 12px;}
+        .brand-logo-img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; background: transparent; transform: scale(1.4); transform-origin: center; padding-top: 3px; padding-left: 2px; }
+        .brand-text { font-weight: 800; font-size: 22px; color: var(--text-main); letter-spacing: 1px; margin-left: 10px;}
+
+        .top-right { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0;}
+        .cursor-pointer { cursor: pointer; }
+
+        /* --- NOTIFICATION SLIDER STYLES --- */
+        .notif-slider-container { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; transition: all 0.4s ease; overflow: hidden; max-width: 350px; white-space: nowrap; }
+        .notif-slider-container.closed { max-width: 40px; padding: 4px 10px; background: transparent; border-color: transparent; box-shadow: none !important;}
+        #notif-slider-msg { font-size: 11px; transition: opacity 0.3s ease, max-width 0.3s ease, margin 0.3s ease; text-transform: uppercase; letter-spacing: 0.5px; opacity: 1; max-width: 300px; display: inline-block; overflow: hidden; vertical-align: middle;}
+        .notif-slider-container.closed #notif-slider-msg { opacity: 0; max-width: 0; margin: 0; }
+
+        .theme-switch { position: relative; display: inline-block; width: 44px; height: 24px; margin: 0; }
+        .theme-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        @keyframes bellRing { 0%, 100% { transform: rotate(0); } 10%, 30%, 50%, 70%, 90% { transform: rotate(10deg); } 20%, 40%, 60%, 80% { transform: rotate(-10deg); } }
+        @keyframes bellGlow { 0%, 100% { filter: drop-shadow(0 0 2px var(--primary)); } 50% { filter: drop-shadow(0 0 8px var(--primary)); } }
+        @keyframes bellGlowDark { 0%, 100% { filter: drop-shadow(0 0 2px #3b82f6); } 50% { filter: drop-shadow(0 0 8px #3b82f6); } }
+        .notification-bell { animation: bellRing 2.5s infinite ease-in-out, bellGlow 2.5s infinite ease-in-out; color: var(--primary); }
+        [data-theme="dark"] .notification-bell { animation: bellRing 2.5s infinite ease-in-out, bellGlowDark 2.5s infinite ease-in-out; color: #60a5fa; }
+
+        .user-profile { display: flex; align-items: center; gap: 10px; }
+        .user-info { min-width: 120px; text-align: right; line-height: 1.2; }
+        .user-info .name { font-size: 13px; font-weight: 600; color: var(--text-main); display: block; }
+        .user-info .role { font-size: 11px; display: block; }
+        .text-avatar { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: white; font-weight: 600; flex-shrink: 0; }
+
+        .app-body { display: flex; flex: 1; overflow: hidden; position: relative;}
+        .sidebar { width: 240px; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--surface); transition: all 0.3s; z-index: 5;}
+        .mobile-close-btn { font-size: 20px; cursor: pointer; color: var(--text-muted); transition: color 0.2s;}
+        .mobile-close-btn:hover { color: var(--primary); }
+        
+        .sidebar-header { padding: 20px; font-weight: 600; font-size: 15px; display: flex; align-items: center; color: var(--text-main); border-bottom: 1px solid transparent; }
+        .nav-section { padding: 10px 0; flex-grow: 1; overflow-y: auto;}
+        .nav-title { padding: 0 20px; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; text-transform: capitalize; }
+        
+        .nav-item { padding: 10px 20px; font-size: 13px; color: var(--text-main); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+        .nav-item:hover { background: var(--sidebar-hover); }
+        .nav-item.active { background: var(--sidebar-hover); font-weight: 600; border-right: 3px solid var(--primary); }
+        
+        .sidebar-footer { margin-top: auto; padding: 20px; text-align: center; font-size: 11px; color: var(--text-muted); position: relative; }
+
+        /* FIXED CONTENT SCROLLING LAYOUT */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 20px 30px 0 30px; background: var(--main-bg); transition: background 0.4s ease; position: relative;}
+        .content-section { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+        
+        @media (max-width: 991px) {
+            body { padding: 0 !important; background-color: var(--surface); }
+            .app-window { height: 100vh !important; border-radius: 0 !important; max-width: 100% !important; width: 100% !important; box-shadow: none !important; border: none !important; }
+            .mobile-toggle { display: block; }
+            .sidebar { position: absolute; left: -240px; height: 100%; box-shadow: 2px 0 10px rgba(0,0,0,0.1); z-index: 1000;}
+            .sidebar.show { left: 0; }
+            .main-content { padding: 15px 15px 0 15px; }
+            
+            .insight-mid { display: none !important; }
+            .insight-card { padding: 12px 15px !important; flex-direction: row !important; justify-content: space-between !important; align-items: center !important; border-radius: 12px !important; margin-bottom: 12px !important; min-height: 0 !important; height: auto !important; }
+            .insight-left h3 { display: none !important; }
+            .insight-left { display: flex !important; align-items: center !important; margin: 0 !important; }
+            .progress-pill { width: auto !important; margin: 0 !important; padding: 4px 12px !important; background: rgba(255, 255, 255, 0.2) !important; }
+            .insight-right { text-align: right !important; display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: flex-end !important; margin: 0 !important; }
+            .insight-right-top { margin-bottom: 6px !important; justify-content: flex-end !important; font-size: 11px !important; }
+            .team-stats { margin-bottom: 0 !important; justify-content: flex-end !important; }
+            .avatar-group { display: none !important; }
+        }
+
+        .insight-card { background: var(--insight-bg); flex-shrink: 0; border-radius: 16px; padding: 24px 30px; color: white; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; box-shadow: 0 10px 20px rgba(0,0,0, 0.1); position: relative; transition: background 0.4s ease; }
+        .insight-left h3 { font-size: 14px; font-weight: 500; margin-bottom: 15px; text-decoration: underline; text-underline-offset: 4px; }
+        .progress-pill { background: rgba(255, 255, 255, 0.3); border-radius: 30px; padding: 4px; display: flex; align-items: center; width: 180px; gap: 10px; }
+        .progress-circle { background: #00e5ff; color: #1a1a1a; border-radius: 20px; padding: 4px 12px; font-size: 14px; font-weight: 700; }
+        .progress-text { font-size: 12px; font-weight: 500; }
+        .insight-mid { display: flex; align-items: center; gap: 30px; }
+        .stat-main { text-align: center; }
+        .stat-main .number { font-size: 36px; font-weight: 700; display: block; line-height: 1; }
+        .stat-main .label { font-size: 12px; opacity: 0.9; }
+        .stat-sub { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+        .stat-sub strong { font-size: 16px; margin-right: 5px; }
+        .insight-right { text-align: right; }
+        .insight-right-top { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 10px; opacity: 0.9; }
+        .team-stats { display: flex; gap: 15px; font-size: 11px; margin-bottom: 10px; justify-content: flex-end; align-items: center;}
+        .avatar-group { display: flex; justify-content: flex-end; }
+
+        .toolbar { flex-shrink: 0; margin-bottom: 15px; transition: all 0.3s;}
+        .dropdown-title { display: flex; align-items: center; gap: 5px; color: var(--text-main); min-width: 140px;}
+        .dropdown-title span { font-size: 11px; color: var(--text-muted); font-weight: 400; display: block; }
+        
+        .search-bar-unified { background: #e2e8f0; padding: 6px 14px; border-radius: 50px; display: flex; align-items: center; gap: 8px; color: var(--text-muted); width: 100%; border: 1px solid transparent;}
+        .search-bar-unified input { border: none; background: transparent; outline: none; width: 100%; font-size: 12px; color: var(--text-main); font-weight: 700; }
+        .search-bar-unified input::placeholder { font-weight: 600; color: #64748b; }
+
+        .desk-search { width: 260px; max-width: 320px; }
+
+        .filter-select { background-color: #f1f5f9 !important; border: none !important; border-radius: 50px; padding: 6px 30px 6px 14px !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; color: var(--text-main) !important; box-shadow: none !important; }
+        
+        [data-theme="dark"] .search-bar-unified { background-color: #2a2a2a; border-color: transparent !important; }
+        [data-theme="dark"] .search-bar-unified input::placeholder { color: #888; }
+        [data-theme="dark"] .filter-select { background-color: #1a1a1a !important; color: #fff !important;}
+        
+        .btn-custom { background: var(--primary); color: white; border: none; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;}
+
+        .mobile-ui-row { -ms-overflow-style: none; scrollbar-width: none; }
+        .mobile-ui-row::-webkit-scrollbar { display: none; }
+        .mobile-ui-row > div { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 85px; flex-shrink: 0; cursor: pointer; color: var(--text-muted); transition: all 0.2s; }
+        .mobile-ui-row > div span { font-size: 11px; font-weight: 600; margin-top: 6px; text-align: center; }
+        .mobile-ui-row > div.active { color: var(--primary); }
+        .mobile-ui-row > div.active i { position: relative; }
+        .mobile-ui-row > div.active::after { content: ''; display: block; width: 30px; height: 3px; background: var(--primary); margin-top: 5px; border-radius: 2px;}
+        .mobile-ui-row > div:active { transform: scale(0.95); } 
+        .priority-row > div { width: 68px !important; }
+
+        .table-responsive { width: 100%; flex: 1; overflow-y: auto; overflow-x: auto; border-radius: 10px; margin-bottom: 10px; padding-right: 5px;}
+        .table-responsive::-webkit-scrollbar { width: 8px; height: 8px;}
+        .table-responsive::-webkit-scrollbar-track { background: var(--surface); border-radius: 10px; }
+        .table-responsive::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        [data-theme="dark"] .table-responsive::-webkit-scrollbar-thumb { background: #475569; }
+
+        table { width: 100%; min-width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 12px 10px; font-size: 12px; font-weight: 600; color: var(--text-main); border-bottom: 2px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 5; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        td { padding: 12px 10px; font-size: 12px; color: var(--text-main); border-bottom: 1px solid var(--border); vertical-align: middle; }
+        tbody tr:nth-child(even) { background-color: var(--table-stripe-bg); }
+        .title-cell { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .custom-checkbox { width: 16px; height: 16px; cursor: pointer; }
+
+        #bulk-action-bar { transition: transform 0.3s ease, opacity 0.3s ease; transform: translateY(150%); opacity: 0; z-index: 100; }
+        #bulk-action-bar.show { transform: translateY(0); opacity: 1; }
+
+        .pagination-container { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 0 15px 0; border-top: 1px solid var(--border); }
+        .page-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text-main); padding: 5px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; transition: 0.2s;}
+        .page-btn:hover { background: var(--sidebar-hover); }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .assignee-wrapper { display: flex; align-items: center; gap: 10px; }
+        .actions-wrapper { display: flex; align-items: center; gap: 14px; font-size: 15px; }
+        .actions-wrapper i { transition: transform 0.2s; cursor: pointer; }
+        .actions-wrapper i:hover { transform: scale(1.2); }
+
+        .comment-box { max-height: 200px; overflow-y: auto; background: var(--bg-color); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px;}
+        .comment-bubble { background: var(--surface); padding: 8px 12px; border-radius: 8px; font-size: 12px; border: 1px solid var(--border);}
+        .comment-meta { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; display: flex; justify-content: space-between;}
+        
+        .text-open { color: #22c55e; font-weight: 600; }
+        .text-inprogress { color: #eab308; font-weight: 600; }
+        .text-paused { color: #ef4444; font-weight: 600; }
+        .text-resolved { color: #10b981; font-weight: 600; }
+        .text-closed { color: #8b5cf6; font-weight: 600; }
+
+        .text-critical { color: var(--priority-critical, #ef4444); font-weight: 600; }
+        .text-high { color: var(--priority-high, #f97316); font-weight: 500; }
+        .text-medium { color: var(--priority-medium, #f59e0b); font-weight: 500; }
+        .text-low { color: var(--priority-low, #3b82f6); font-weight: 500; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+        
+        #view-progress, #view-statistics, #view-projects, #view-profile, #view-about, #view-pending, #view-recheck { overflow-y: auto; flex: 1; padding-right: 5px; }
+        
+        .profile-card { background: var(--surface); border-radius: 16px; border: 1px solid var(--border); padding: 40px; display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 0 auto; text-align: center; }
+        .profile-avatar-large { width: 100px; height: 100px; border-radius: 50%; font-size: 40px; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-bottom: 20px;}
+        .profile-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; margin-top: 30px; }
+        .p-stat-box { background: var(--sidebar-hover); padding: 20px; border-radius: 12px; border: 1px solid var(--border); }
+        
+        .about-hero-img {
+            width: 100%; max-width: 320px; height: auto; border-radius: 20px; margin-bottom: 25px; object-fit: contain;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1); border: 1px solid var(--border); display: block; margin-left: auto; margin-right: auto;
+        }
+        [data-theme="dark"] .about-hero-img { box-shadow: 0 15px 35px rgba(255,255,255,0.05); border-color: #1a1a1a; }
+
+        .readme-container { background: var(--surface); color: var(--text-main); border-radius: 12px; }
+        .readme-container h1, .readme-container h2, .readme-container h3 { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 15px; margin-top: 25px; font-weight: 700; }
+        .readme-container h1:first-child { margin-top: 0; }
+        .readme-container p, .readme-container li { font-size: 14px; line-height: 1.7; color: var(--text-main); }
+        .readme-container ul { margin-bottom: 20px; padding-left: 20px; }
+        .readme-container code { background: var(--bg-color); padding: 2px 6px; border-radius: 4px; font-size: 13px; color: var(--primary); }
+
+        .project-stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: transform 0.2s; cursor: pointer; }
+        .project-stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+<div id="blur-loader" style="display:none; position: fixed; inset: 0; z-index: 12000; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.3s ease;">
+    <div class="spinner-border text-white mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+    <h5 class="fw-bold text-white" id="blur-loader-text">Authenticating...</h5>
+</div>
+
+<div id="network-overlay" style="display:none; position: fixed; inset: 0; z-index: 10500; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); align-items: center; justify-content: center; transition: opacity 0.3s ease;">
+    <div class="surface-bg p-4 rounded-4 shadow-lg text-center" style="max-width: 350px; border: 1px solid var(--border);">
+        <div id="network-loading-state">
+            <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+            <h6 class="fw-bold m-0 text-main">Syncing with Server...</h6>
+        </div>
+        <div id="network-error-state" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation text-danger mb-3" style="font-size: 3rem;"></i>
+            <h6 class="fw-bold text-main mb-2">Connection Failed</h6>
+            <p class="text-muted" style="font-size: 12px;" id="network-error-text">Timeout error occurred.</p>
+            <button class="btn btn-sm btn-primary w-100 fw-bold mt-3 py-2" onclick="closeNetworkOverlay()">Dismiss & Retry Later</button>
+        </div>
+    </div>
+</div>
+
+<div id="login-overlay">
+    <canvas id="combinedCanvas"></canvas>
+    
+    <button class="login-theme-toggle" onclick="toggleLoginTheme(event)" aria-label="Toggle Theme">
+        <svg id="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+        <svg id="sun-icon" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+    </button>
+
+    <div class="login-split-container">
+        <div class="login-left">
+            <img src="/static/Gemini_Generated_Image_3ttqg43ttqg43ttq.png" alt="BITS RADAR" class="login-image">
+        </div>
+        <div class="login-right">
+            <div class="login-box">
+                <img src="/static/logo.png" style="width: 70px; height: 70px; border-radius: 50%; object-fit: cover; margin-bottom: 15px;">
+                <h3 class="fw-bold mb-1 text-main" style="letter-spacing: 1px;">BITS RADAR</h3>
+                <p class="text-muted mb-4" style="font-size: 13px;">Please authenticate to continue to workspace</p>
+                
+                <form id="loginForm" onsubmit="performLogin(event)">
+                    <div class="mb-3 text-start">
+                        <label class="form-label text-main" style="font-size: 12px; font-weight: 600;">ACCESS ROLE</label>
+                        <select class="form-select border shadow-sm" id="loginRole" onchange="handleLoginRoleChange()">
+                            <option value="manager">Admin / Manager</option>
+                            <option value="developer">Developer</option>
+                            <option value="tester">QA Tester</option>
+                            <option value="viewer">Guest (View Only)</option>
+                        </select>
+                    </div>
+                    <div class="mb-4 text-start">
+                        <label class="form-label text-main" style="font-size: 12px; font-weight: 600;">PASSWORD</label>
+                        <input type="password" class="form-control border shadow-sm text-muted fw-bold disabled-input" id="loginPassword" value="admin" readonly>
+                        <small class="text-muted" style="font-size: 10px;">* Password auto-configured by system based on role.</small>
+                    </div>
+                    <button type="submit" class="btn text-white w-100 fw-bold py-2 shadow" style="background: var(--primary); letter-spacing: 0.5px;">Login securely</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="app-window" id="appWindow">
+
+    <div class="top-bar">
+        <div id="normal-nav-items" class="d-flex justify-content-between align-items-center w-100">
+            <div class="d-flex align-items-center">
+                <i class="fa-solid fa-bars mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('show')"></i>
+                <div class="brand-container d-none d-md-flex">
+                    <img src="/static/logo.png" alt="Logo" class="brand-logo-img">
+                    <span class="brand-text">BITS RADAR</span>
+                </div>
+            </div>
+
+            <div class="top-right ms-auto d-flex align-items-center">
+                <div class="d-flex align-items-center me-3 pe-3 border-end">
+                    <div class="notif-slider-container me-3 shadow-sm" id="notif-slider-container">
+                        <span id="notif-slider-msg" class="text-main fw-bold">0 Notifications</span>
+                        <i class="fa-solid fa-chevron-right ms-2 text-muted cursor-pointer hover-icon" id="notif-slider-arrow" onclick="toggleNotifSlider()"></i>
+                    </div>
+                    <div class="position-relative cursor-pointer" onclick="openHistoryModal()">
+                        <i class="fa-solid fa-bell fs-5 notification-bell" title="Update History"></i>
+                        <span class="position-absolute top-0 start-50 translate-middle p-1 bg-danger border border-light rounded-circle" id="bell-indicator" style="display: none; width: 8px; height: 8px;"></span>
+                    </div>
+                </div>
+                
+                <div class="d-flex align-items-center pe-0 pe-md-3 border-0 border-md-end">
+                    <label class="theme-switch mb-0" title="Toggle Light/Dark Mode">
+                        <input type="checkbox" class="theme-toggle-cb">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="user-profile ps-3 cursor-pointer d-none d-md-flex" onclick="switchView('profile', document.getElementById('nav-profile'))">
+                    <div class="user-info">
+                        <span class="name" id="profile-name">Admin</span>
+                        <span class="role text-muted" id="profile-role">Project Manager</span>
+                    </div>
+                    <div class="text-avatar fs-5" id="profile-avatar" style="width: 36px; height: 36px; background-color: #4299e1;">A</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="selection-nav-items" class="d-none justify-content-between align-items-center w-100 bg-primary text-white rounded px-3 py-1">
+            <div class="d-flex align-items-center gap-3">
+                <i class="fa-solid fa-xmark fs-4 cursor-pointer hover-icon" onclick="toggleSelectionMode()" title="Cancel Selection"></i>
+                <span class="fw-bold" id="selection-count-text">0 Selected</span>
+            </div>
+            <span class="fw-medium d-none d-md-inline" style="font-size: 13px;"><i class="fa-solid fa-check-double me-1"></i> Bulk Action Mode Enabled</span>
+        </div>
+    </div>
+
+    <div class="app-body">
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header d-flex justify-content-between align-items-center">
+                <div><i class="fa-solid fa-chevron-left d-none d-md-inline me-2"></i> Bug Tracker</div>
+                <i class="fa-solid fa-xmark mobile-close-btn d-lg-none" onclick="document.getElementById('sidebar').classList.remove('show')"></i>
+            </div>
+            
+            <div class="nav-section flex-grow-1 overflow-y-auto">
+                <div class="nav-title">System Views</div>
+                <div class="nav-item active nav-view-link" id="nav-database" onclick="switchView('database', this)">
+                    Active Database <i class="fa-solid fa-database text-primary"></i>
+                </div>
+                <div class="nav-item nav-view-link" id="nav-progress" onclick="switchView('progress', this)">
+                    Progress Board <i class="fa-solid fa-bars-progress text-info"></i>
+                </div>
+                
+                <div class="nav-item nav-view-link manager-only" id="nav-pending" onclick="switchView('pending', this)">
+                    Pending Approval <i class="fa-solid fa-list-check text-warning"></i>
+                </div>
+                <div class="nav-item nav-view-link developer-only" id="nav-recheck" onclick="switchView('recheck', this)">
+                    Recheck Required <i class="fa-solid fa-rotate-left text-danger"></i>
+                </div>
+
+                <div class="nav-item nav-view-link" id="nav-resolved" onclick="switchView('resolved', this)">
+                    Bugs Resolved <i class="fa-solid fa-circle-check text-success"></i>
+                </div>
+                <div class="nav-item nav-view-link" id="nav-projects" onclick="switchView('projects', this)">
+                    Projects Portfolio <i class="fa-solid fa-folder-tree text-primary"></i>
+                </div>
+                <div class="nav-item nav-view-link" id="nav-statistics" onclick="switchView('statistics', this)">
+                    Statistics Report <i class="fa-solid fa-chart-pie text-warning"></i>
+                </div>
+                
+                <div class="nav-title mt-3">Settings & Info</div>
+                <div class="nav-item nav-view-link" id="nav-profile" onclick="switchView('profile', this)">
+                    My Profile <i class="fa-regular fa-id-badge text-primary"></i>
+                </div>
+                <div class="nav-item nav-view-link" id="nav-about" onclick="switchView('about', this)">
+                    About Software <i class="fa-solid fa-circle-info text-secondary"></i>
+                </div>
+                
+                <div class="nav-item text-danger fw-bold mt-2" onclick="handleLogoutClick()" style="border-top: 1px solid var(--border); padding-top: 15px;">
+                    Logout Account <i class="fa-solid fa-power-off"></i>
+                </div>
+            </div>
+
+            <div class="sidebar-footer" style="padding-bottom: 30px;">
+                <div style="margin-bottom: 15px;" id="sidebar-db-status">
+                    <i class="fa-solid fa-spinner fa-spin text-muted" style="font-size: 18px; display: block; margin-bottom: 5px;"></i>
+                    Checking Database...
+                </div>
+                
+                <div class="text-start d-none d-lg-block" style="position: absolute; bottom: 15px; left: 20px; cursor: pointer;" onclick="toggleFullScreen()" title="Toggle Fullscreen">
+                    <i class="fa-solid fa-expand fs-5 text-muted hover-icon" id="fullscreenIcon"></i>
+                </div>
+
+                <div class="mobile-footer-profile d-flex d-md-none align-items-center mt-3 pt-3 border-top" style="cursor:pointer;" onclick="switchView('profile', document.getElementById('nav-profile'))">
+                    <div class="text-avatar fs-6" id="mobile-profile-avatar" style="width: 36px; height: 36px; background-color: #4299e1;">A</div>
+                    <div class="d-flex flex-column text-start ms-2" style="flex-grow: 1; line-height: 1.2;">
+                        <span class="name fw-bold" id="mobile-profile-name" style="font-size: 12px; color: var(--text-main);">Admin</span>
+                        <span class="role text-muted" id="mobile-profile-role" style="font-size: 10px;">Project Manager</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="insight-card" id="main-insight-card">
+                <div class="insight-left">
+                    <h3 id="insight-project-title">All Projects Insight</h3>
+                    <div class="progress-pill">
+                        <div class="progress-circle" id="progress-percentage">0%</div>
+                        <span class="progress-text">Tickets Fixed</span>
+                    </div>
+                </div>
+                <div class="insight-mid d-none d-md-flex">
+                    <div class="stat-main">
+                        <span class="number" id="count-total">0</span>
+                        <span class="label">Total Tickets</span>
+                    </div>
+                    <div class="stat-sub">
+                        <div><strong id="count-open">0</strong> Open Tickets</div>
+                        <div><strong id="count-fixed">0</strong> Closed Tickets</div>
+                    </div>
+                </div>
+                <div class="insight-right">
+                    <div class="insight-right-top">
+                        <i class="fa-solid fa-rocket"></i> API Live <i class="fa-solid fa-check" style="margin-left: 10px;"></i>
+                    </div>
+                    <div class="team-stats mb-2" id="db-connection-status">
+                        <span class="fw-bold text-muted" style="background-color: rgba(255,255,255,0.5); padding: 4px 12px; border-radius: 20px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-spinner fa-spin"></i> Checking...</span>
+                    </div>
+                    <div class="avatar-group" id="team-avatar-group"></div>
+                </div>
+            </div>
+
+            <div id="main-toolbar" class="d-flex flex-wrap align-items-center justify-content-between w-100 gap-2 mb-3 toolbar">
+                
+                <div class="dropdown-title flex-shrink-0 order-1" id="toolbar-title-group">
+                    <div>
+                        <span id="view-title" class="fs-5 fw-bold text-main">Active Database</span>
+                        <span id="ticket-subtitle" class="text-muted d-block mt-1" style="font-size: 11px;">0 Tickets Showing</span>
+                    </div>
+                </div>
+
+                <div id="desktop-filters" class="d-none d-lg-flex flex-nowrap align-items-center gap-2 flex-grow-1 order-lg-2 justify-content-lg-end">
+                    
+                    <input type="hidden" id="statusFilter" value="all">
+                    <input type="hidden" id="assigneeFilter" value="all">
+                    <input type="hidden" id="priorityFilter" value="all">
+
+                    <div class="search-bar-unified desk-search">
+                        <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                        <input type="text" id="globalSearchDesktop" placeholder="Search..." oninput="syncSearch(this.value)">
+                        <i class="fa-solid fa-paste cursor-pointer text-muted hover-icon ms-auto" id="search-icon-Desktop" onclick="handleSearchAction('Desktop')"></i>
+                    </div>
+                    
+                    <select id="projectSelector" class="form-select form-select-sm filter-select w-auto" onchange="applyFilters()">
+                        <option value="All Projects">All Projects</option>
+                    </select>
+                    
+                    <select id="sortFilter" class="form-select form-select-sm filter-select w-auto" onchange="applyFilters()">
+                        <option value="default">Sort: Newest</option>
+                        <option value="oldest">Sort: Oldest</option>
+                        <option value="az">A-Z (Title)</option>
+                        <option value="za">Z-A (Title)</option>
+                    </select>
+                    
+                    <button class="btn shadow-sm flex-shrink-0 surface-btn" onclick="refreshData()" style="height: 34px; width: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" title="Refresh Data">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                    </button>
+
+                    <button class="btn shadow-sm flex-shrink-0 surface-btn admin-only" id="desktop-select-btn" onclick="toggleSelectionMode()" style="height: 34px; width: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" title="Select Items">
+                        <i class="fa-regular fa-square-check"></i>
+                    </button>
+                    
+                    <div class="dropdown" id="db-download-group-desktop">
+                        <button class="btn-custom bg-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="padding: 6px 14px;">
+                            <i class="fa-solid fa-download"></i> <span class="ms-1">Download</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('csv')"><i class="fa-solid fa-file-csv text-success me-2"></i> CSV</a></li>
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('pdf')"><i class="fa-solid fa-file-pdf text-danger me-2"></i> PDF</a></li>
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('json')"><i class="fa-solid fa-file-code text-warning me-2"></i> JSON</a></li>
+                        </ul>
+                    </div>
+
+                    <button class="btn-custom bg-secondary d-none pdf-only-download-btn" onclick="promptDownload('pdf')" style="padding: 6px 14px;">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="ms-1">Download</span>
+                    </button>
+
+                    <button class="btn-custom create-btn" onclick="openCreateModal()" style="padding: 6px 14px;">
+                        <i class="fa-solid fa-plus"></i><span class="ms-1">Ticket</span>
+                    </button>
+                </div>
+
+                <div class="d-flex d-lg-none gap-2 flex-shrink-0 order-2 ms-auto align-items-center" id="mobile-actions-group">
+                    <div class="dropdown" id="db-download-group-mobile">
+                        <button class="btn-custom bg-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="padding: 6px 14px;">
+                            <i class="fa-solid fa-download"></i> <span class="ms-1">Download</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('csv')"><i class="fa-solid fa-file-csv text-success me-2"></i> CSV</a></li>
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('pdf')"><i class="fa-solid fa-file-pdf text-danger me-2"></i> PDF</a></li>
+                            <li><a class="dropdown-item fw-medium" href="#" onclick="promptDownload('json')"><i class="fa-solid fa-file-code text-warning me-2"></i> JSON</a></li>
+                        </ul>
+                    </div>
+
+                    <button class="btn-custom bg-secondary d-none pdf-only-download-btn" onclick="promptDownload('pdf')" style="padding: 6px 14px;">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="ms-1">Download</span>
+                    </button>
+
+                    <button class="btn-custom create-btn" onclick="openCreateModal()" style="padding: 6px 14px;">
+                        <i class="fa-solid fa-plus"></i> <span class="ms-1">Ticket</span>
+                    </button>
+                </div>
+
+                <div id="mobile-filters-trigger" class="d-flex d-lg-none flex-nowrap align-items-center justify-content-between gap-2 w-100 order-3 mt-1">
+                    
+                    <div class="search-bar-unified flex-grow-1" style="max-width: none;">
+                        <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                        <input type="text" id="globalSearchMobile" placeholder="Search tickets..." oninput="syncSearch(this.value)">
+                        <i class="fa-solid fa-paste cursor-pointer ms-auto text-muted hover-icon" id="search-icon-Mobile" onclick="handleSearchAction('Mobile')"></i>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <button class="btn shadow-sm flex-shrink-0 surface-btn" onclick="refreshData()" style="height: 34px; width: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" title="Refresh Data">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+
+                        <button class="btn shadow-sm flex-shrink-0 surface-btn admin-only" id="mobile-select-btn" onclick="toggleSelectionMode()" style="height: 34px; width: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" title="Select Items">
+                            <i class="fa-regular fa-square-check"></i>
+                        </button>
+
+                        <button class="btn shadow-sm flex-shrink-0 surface-btn d-none" id="mobile-select-all-btn" onclick="selectAllGlobally()" style="height: 34px; width: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" title="Select All">
+                            <i class="fa-solid fa-check-double"></i>
+                        </button>
+
+                        <div class="dropdown" id="mobile-filter-dropdown">
+                            <button class="btn shadow-sm flex-shrink-0 surface-btn" style="height: 34px; width: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-sliders"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 120px;">
+                                <li><a class="dropdown-item fw-medium" href="#" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterOffcanvas"><i class="fa-solid fa-filter me-2 text-primary"></i> Adv. Filter</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-database" class="content-section">
+                <div id="bug-table-container" class="table-responsive shadow-sm pb-1">
+                    <table id="bug-table">
+                        <thead>
+                            <tr>
+                                <th class="admin-only selection-ui" style="width: 40px; display: none;">
+                                    <input type="checkbox" class="custom-checkbox" id="selectAllCheckbox" onclick="toggleAllChecks(this)">
+                                </th>
+                                <th class="number-ui" style="width: 40px;">#</th>
+                                <th>BUG ID</th>
+                                <th class="d-none d-md-table-cell">Project & Tag</th>
+                                <th class="d-none d-md-table-cell">Ticket Title</th>
+                                <th>
+                                    Status
+                                    <div class="dropdown d-inline">
+                                        <i class="fa-solid fa-filter text-muted ms-1 cursor-pointer hover-icon" data-bs-toggle="dropdown"></i>
+                                        <ul class="dropdown-menu shadow-sm" style="font-size: 12px; min-width: 120px;">
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'all')">All Statuses</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'Open')">Open</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'In Progress')">In Progress</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'Paused')">Paused</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'Pending Approval')">Pending Approval</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('statusFilter', 'Recheck')">Recheck</a></li>
+                                        </ul>
+                                    </div>
+                                </th>
+                                <th class="d-none d-md-table-cell">
+                                    Priority
+                                    <div class="dropdown d-inline">
+                                        <i class="fa-solid fa-filter text-muted ms-1 cursor-pointer hover-icon" data-bs-toggle="dropdown"></i>
+                                        <ul class="dropdown-menu shadow-sm" style="font-size: 12px; min-width: 120px;">
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('priorityFilter', 'all')">All Priorities</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('priorityFilter', 'Critical')">Critical</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('priorityFilter', 'High')">High</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('priorityFilter', 'Medium')">Medium</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('priorityFilter', 'Low')">Low</a></li>
+                                        </ul>
+                                    </div>
+                                </th>
+                                <th class="d-none d-md-table-cell">
+                                    Assignee
+                                    <div class="dropdown d-inline">
+                                        <i class="fa-solid fa-filter text-muted ms-1 cursor-pointer hover-icon" data-bs-toggle="dropdown"></i>
+                                        <ul class="dropdown-menu shadow-sm" style="font-size: 12px; min-width: 120px;">
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('assigneeFilter', 'all')">All Assignees</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('assigneeFilter', 'Admin')">Admin</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('assigneeFilter', 'Developer')">Developer</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('assigneeFilter', 'QA Tester')">QA Tester</a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="setFilter('assigneeFilter', 'Unassigned')">Unassigned</a></li>
+                                        </ul>
+                                    </div>
+                                </th>
+                                <th class="d-none d-md-table-cell">Timeline</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bug-table-body"></tbody>
+                    </table>
+                    <div class="text-center py-5 text-muted" id="empty-state" style="display: none;">
+                        <i class="fa-regular fa-clipboard fs-1 mb-3"></i>
+                        <h5>No tickets found</h5>
+                        <p>Adjust your filters or check the 'Bugs Resolved' tab.</p>
+                    </div>
+                    
+                    <div class="pagination-container px-3" id="pagination-controls" style="display:none;">
+                        <div class="text-muted" style="font-size: 11px;" id="page-info">Showing 1 to 50 of 0 entries</div>
+                        <div class="d-flex gap-2">
+                            <button class="page-btn fw-bold" id="prev-page-btn" onclick="changePage(-1)"><i class="fa-solid fa-angle-left"></i> Prev</button>
+                            <button class="page-btn fw-bold" id="next-page-btn" onclick="changePage(1)">Next <i class="fa-solid fa-angle-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-progress" class="content-section d-none">
+                <div class="row" id="progress-cards-container"></div>
+            </div>
+
+            <div id="view-resolved" class="content-section d-none">
+                <div id="resolved-table-container" class="table-responsive shadow-sm pb-1">
+                    <table id="resolved-table">
+                        <thead>
+                            <tr>
+                                <th class="admin-only selection-ui" style="width: 40px; display: none;">
+                                    <input type="checkbox" class="custom-checkbox" id="selectAllCheckboxRes" onclick="toggleAllChecks(this)">
+                                </th>
+                                <th class="number-ui" style="width: 40px;">#</th>
+                                <th>BUG ID</th>
+                                <th class="d-none d-md-table-cell">Project & Tag</th>
+                                <th class="d-none d-md-table-cell">Ticket Title</th>
+                                <th>Status</th>
+                                <th class="d-none d-md-table-cell">Priority</th>
+                                <th class="d-none d-md-table-cell">Assignee</th>
+                                <th class="d-none d-md-table-cell">Timeline</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resolved-table-body"></tbody>
+                    </table>
+                    <div class="text-center py-5 text-muted" id="empty-state-resolved" style="display: none;">
+                        <i class="fa-regular fa-clipboard fs-1 mb-3"></i>
+                        <h5>No resolved tickets</h5>
+                        <p>Great job keeping the backlog clear!</p>
+                    </div>
+                    
+                    <div class="pagination-container px-3" id="pagination-controls-res" style="display:none;">
+                        <div class="text-muted" style="font-size: 11px;" id="page-info-res">Showing 1 to 50 of 0 entries</div>
+                        <div class="d-flex gap-2">
+                            <button class="page-btn fw-bold" id="prev-page-btn-res" onclick="changePage(-1)"><i class="fa-solid fa-angle-left"></i> Prev</button>
+                            <button class="page-btn fw-bold" id="next-page-btn-res" onclick="changePage(1)">Next <i class="fa-solid fa-angle-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-pending" class="content-section d-none">
+                <div class="table-responsive shadow-sm pb-1">
+                    <table id="pending-table">
+                        <thead>
+                            <tr>
+                                <th class="number-ui" style="width: 40px;">#</th>
+                                <th>BUG ID</th>
+                                <th class="d-none d-md-table-cell">Project & Tag</th>
+                                <th class="d-none d-md-table-cell">Ticket Title</th>
+                                <th>Status</th>
+                                <th class="d-none d-md-table-cell">Assignee</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pending-table-body"></tbody>
+                    </table>
+                    <div class="text-center py-5 text-muted" id="empty-state-pending" style="display: none;">
+                        <i class="fa-regular fa-clipboard fs-1 mb-3"></i>
+                        <h5>No pending tickets</h5>
+                        <p>All developer resolutions have been processed.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-recheck" class="content-section d-none">
+                <div class="table-responsive shadow-sm pb-1">
+                    <table id="recheck-table">
+                        <thead>
+                            <tr>
+                                <th class="number-ui" style="width: 40px;">#</th>
+                                <th>BUG ID</th>
+                                <th class="d-none d-md-table-cell">Project & Tag</th>
+                                <th class="d-none d-md-table-cell">Ticket Title</th>
+                                <th>Status</th>
+                                <th class="d-none d-md-table-cell">Priority</th>
+                                <th>ACTIONS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recheck-table-body"></tbody>
+                    </table>
+                    <div class="text-center py-5 text-muted" id="empty-state-recheck" style="display: none;">
+                        <i class="fa-regular fa-clipboard fs-1 mb-3"></i>
+                        <h5>No returned tickets</h5>
+                        <p>You have no tickets marked for recheck by the admin.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-projects" class="content-section d-none">
+                <div class="row g-4" id="project-cards-container"></div>
+            </div>
+
+            <div id="view-statistics" class="content-section d-none">
+                <div class="d-flex justify-content-between align-items-center mb-4 mt-2 px-2">
+                    <h5 class="fw-bold text-main m-0"><i class="fa-solid fa-chart-pie text-warning me-2"></i> Analytics Overview</h5>
+                    <button class="btn btn-sm btn-danger fw-bold shadow-sm" onclick="promptDownload('pdf')">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Export PDF Report
+                    </button>
+                </div>
+                <div class="row g-4">
+                    <div class="col-md-4">
+                        <div class="card bordered-card shadow-sm rounded-4 p-4 h-100" style="background: var(--surface);">
+                            <h6 class="text-main fw-bold mb-4 text-center">Status Distribution</h6>
+                            <div class="d-flex justify-content-center" style="position: relative; height: 250px; width: 100%;">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bordered-card shadow-sm rounded-4 p-4 h-100" style="background: var(--surface);">
+                            <h6 class="text-main fw-bold mb-4 text-center">Tickets by Priority</h6>
+                            <div class="d-flex justify-content-center mt-3" style="position: relative; height: 250px; width: 100%;">
+                                <canvas id="priorityChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bordered-card shadow-sm rounded-4 p-4 h-100" style="background: var(--surface);">
+                            <h6 class="text-main fw-bold mb-4 text-center">Developer Performance</h6>
+                            <div class="d-flex justify-content-center mt-3" style="position: relative; height: 200px; width: 100%;">
+                                <canvas id="devChart"></canvas>
+                            </div>
+                            <div id="leaderboard" class="mt-3 text-muted text-center" style="font-size: 11px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-profile" class="content-section d-none">
+                <div class="profile-card shadow-sm bordered-card position-relative mt-4">
+                    <div class="profile-avatar-large" id="page-profile-avatar" style="background-color: #4299e1;">A</div>
+                    <h2 class="fw-bold mb-1 text-main" id="page-profile-name">Admin</h2>
+                    <p class="text-muted mb-2" id="page-profile-email">admin@bitsradar.com</p>
+                    <span class="badge bg-primary mb-4" id="page-profile-role" style="font-size: 12px; padding: 6px 12px;">Project Manager</span>
+                    
+                    <div class="profile-stats-grid mb-4">
+                        <div class="p-stat-box"><h3 class="fw-bold text-main m-0" id="stat-assigned">0</h3><span class="text-muted" style="font-size: 12px;">Assigned Open Bugs</span></div>
+                        <div class="p-stat-box"><h3 class="fw-bold text-success m-0" id="stat-resolved">0</h3><span class="text-muted" style="font-size: 12px;">Bugs Resolved by You</span></div>
+                    </div>
+
+                    <button class="btn btn-outline-primary fw-bold rounded-pill w-100 admin-only" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                        <i class="fa-solid fa-plus me-2"></i> Create New Project
+                    </button>
+                </div>
+            </div>
+            
+            <div id="view-about" class="content-section d-none">
+                <div class="readme-container bordered-card p-4 shadow-sm mx-auto mt-4" style="max-width: 900px;">
+                    <div class="text-center mb-4">
+                        <img src="/static/Gemini_Generated_Image_3ttqg43ttqg43ttq.png" alt="BITS RADAR Logo" class="about-hero-img">
+                        <h1 style="border-bottom: none; margin-bottom: 5px;">BITS RADAR</h1>
+                        <h5 class="text-primary fw-bold mb-0">B.I.T.S. <span class="text-muted fw-normal fs-6">(Bug & Issue Tracking System)</span></h5>
+                        <h5 class="text-info fw-bold">R.A.D.A.R. <span class="text-muted fw-normal fs-6">(Report, Analyze, Debug, And Resolve)</span></h5>
+                    </div>
+                    
+                    <h2>📖 System Overview</h2>
+                    <p><strong>BITS RADAR</strong> is a robust, full-stack bug tracking and agile project management environment. Designed to optimize the software development lifecycle, our system ensures development teams can accurately log, closely monitor, discuss, and swiftly resolve technical tickets without excessive administrative overhead.</p>
+
+                    <h2>✨ Key Architecture & Features</h2>
+                    <ul>
+                        <li><code>MongoDB Atlas Data Layer</code>: A cloud-hosted NoSQL data structure ensuring high availability.</li>
+                        <li><code>Flask RESTful Pipeline</code>: Python-powered backend serving dynamic endpoints.</li>
+                        <li><code>Rich Text Integration</code>: Quill.js environment for advanced ticket description logging.</li>
+                        <li><code>Bulk Operations & Client-Side Pagination</code>: High-speed manipulation tools to manage thousands of active queries instantly.</li>
+                        <li><code>Analytics Engine</code>: A built-in statistics suite utilizing Chart.js.</li>
+                        <li><code>Multi-Format Export</code>: Client-side generation engine allowing PDF, CSV, or JSON exports.</li>
+                        <li><code>Role-Based Access Control (RBAC)</code>: Distinct permission sets separating Managers, Developers, Testers, and Viewers.</li>
+                    </ul>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div id="bulk-action-bar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 px-4 py-3 surface-bg shadow-lg rounded-pill border" style="border-color: var(--primary) !important; display: flex; align-items: center; gap: 20px;">
+    <span class="fw-bold text-primary" style="font-size: 13px;"><span id="bulk-count">0</span> tickets selected</span>
+    <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-success fw-bold rounded-pill px-3" onclick="openBulkConfirm('resolve', 'Resolved', 'btn-success')"><i class="fa-solid fa-check me-1"></i> Resolve All</button>
+        <button class="btn btn-sm btn-secondary fw-bold rounded-pill px-3" onclick="openBulkConfirm('close', 'Closed', 'btn-secondary')"><i class="fa-solid fa-ban me-1"></i> Close</button>
+        <button class="btn btn-sm btn-danger fw-bold rounded-pill px-3" onclick="openBulkConfirm('delete', 'Delete', 'btn-danger')"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+    </div>
+    <i class="fa-solid fa-xmark fs-5 text-muted cursor-pointer ms-2 hover-icon" onclick="toggleSelectionMode()"></i>
+</div>
+
+<div class="modal fade" id="bulkConfirmModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-main" id="bulkConfirmTitle"><i class="fa-solid fa-shield-halved text-primary me-2"></i> Confirm Action</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-4 text-center">
+                <p class="mb-3 text-muted" style="font-size: 13px;" id="bulkConfirmMessage"></p>
+                <input type="text" class="form-control text-center fw-bold" id="bulkConfirmInput" placeholder="Type here..." autocomplete="off">
+            </div>
+            <div class="modal-footer border-top-0 d-flex justify-content-between">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm px-4 disabled" id="bulkConfirmExecuteBtn" disabled>Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="offcanvas offcanvas-bottom shadow-lg" tabindex="-1" id="mobileFilterOffcanvas" style="height: auto; max-height: 90vh; background-color: var(--surface); color: var(--text-main); border-top-left-radius: 20px; border-top-right-radius: 20px;">
+    <div class="offcanvas-header border-bottom pb-3 pt-4 px-4" style="border-color: var(--border) !important;">
+        <h5 class="offcanvas-title fw-bold"><i class="fa-solid fa-sliders text-primary me-2"></i> Filters & Sort</h5>
+        <button type="button" class="btn-close shadow-none" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    
+    <div class="offcanvas-body px-4 pt-4">
+        <div class="mb-4">
+            <h6 class="fw-bold mb-3 text-muted" style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">View Project</h6>
+            <div class="d-flex gap-3 overflow-auto pb-2 mobile-ui-row" id="mobile-project-filters">
+                <div class="mob-proj-btn active" data-val="All Projects" onclick="setMobileProject('All Projects')"><i class="fa-solid fa-layer-group fs-3 mb-1"></i><span>All Projects</span></div>
+            </div>
+        </div>
+        <div class="mb-4">
+            <h6 class="fw-bold mb-3 text-muted" style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Priorities</h6>
+            <div class="d-flex gap-2 overflow-auto pb-2 mobile-ui-row priority-row">
+                <div class="mob-prio-btn active" data-val="all" onclick="setMobilePriority('all')"><i class="fa-solid fa-border-all fs-3 mb-1"></i><span>All</span></div>
+                <div class="mob-prio-btn" data-val="Critical" onclick="setMobilePriority('Critical')"><i class="fa-solid fa-circle-exclamation text-danger fs-3 mb-1"></i><span>Critical</span></div>
+                <div class="mob-prio-btn" data-val="High" onclick="setMobilePriority('High')"><i class="fa-solid fa-angles-up text-warning fs-3 mb-1"></i><span>High</span></div>
+                <div class="mob-prio-btn" data-val="Medium" onclick="setMobilePriority('Medium')"><i class="fa-solid fa-equals text-info fs-3 mb-1"></i><span>Medium</span></div>
+                <div class="mob-prio-btn" data-val="Low" onclick="setMobilePriority('Low')"><i class="fa-solid fa-angles-down text-primary fs-3 mb-1"></i><span>Low</span></div>
+            </div>
+        </div>
+        <div class="mb-2">
+            <h6 class="fw-bold mb-3 text-muted" style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Sort By</h6>
+            <div class="d-flex gap-3 overflow-auto pb-2 mobile-ui-row">
+                <div class="mob-sort-btn active" id="mob-sort-date" onclick="setMobileSortType('date')"><i class="fa-regular fa-calendar fs-3 mb-1"></i><span>Date</span></div>
+                <div class="mob-sort-btn" id="mob-sort-name" onclick="setMobileSortType('name')"><i class="fa-solid fa-font fs-3 mb-1"></i><span>A-Z Name</span></div>
+                <div class="mob-sort-dir" onclick="toggleMobileSortOrder()"><i class="fa-solid fa-arrow-down-short-wide fs-3 mb-1" id="mob-sort-dir-icon"></i><span id="mob-sort-dir-text">Descending</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="historyModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold text-main"><i class="fa-solid fa-bell text-warning me-2"></i> Notifications & Logs</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <ul class="nav nav-pills mb-3 nav-fill" id="notificationTabs" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active fw-bold py-1" data-bs-toggle="pill" data-bs-target="#tab-new-notif" type="button" style="font-size:12px;">New Alerts</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link fw-bold py-1" data-bs-toggle="pill" data-bs-target="#tab-radar" type="button" style="font-size:12px;">RADAR Updates</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link fw-bold py-1" data-bs-toggle="pill" data-bs-target="#tab-history" type="button" style="font-size:12px;">Full History</button></li>
+        </ul>
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tab-new-notif"><div id="new-notif-body"></div></div>
+            <div class="tab-pane fade" id="tab-radar"><div id="radar-body"></div></div>
+            <div class="tab-pane fade" id="tab-history"><div id="history-body"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="createProjectModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold text-main"><i class="fa-solid fa-folder-plus text-primary me-2"></i> Create Project</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="createProjectForm">
+          <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">PROJECT NAME</label>
+                <input type="text" class="form-control" id="newProjectName" required placeholder="e.g., Client Portal App" autocomplete="off">
+            </div>
+            
+            <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">BUG ID SERIES ALLOCATION</label>
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <input type="text" class="form-control fw-bold text-muted disabled-input" value="BUG" readonly style="width: 80px; text-align: center;">
+                <span class="fw-bold"> - </span>
+                <input type="number" class="form-control" id="newProjectStart" required placeholder="Start (e.g. 5000)">
+                <span class="fw-bold"> to </span>
+                <input type="number" class="form-control" id="newProjectEnd" required placeholder="End (e.g. 5999)">
+            </div>
+            <small class="text-muted d-block" style="font-size: 11px;">The system will automatically assign unique Bug IDs within this specified range for all tickets generated under this project.</small>
+          </div>
+          <div class="modal-footer border-top-0">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn text-white" style="background: var(--primary)">Deploy Project</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="projectActiveModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-body text-center py-4">
+        <i class="fa-solid fa-chart-line fs-1 text-primary mb-3"></i>
+        <h5 class="fw-bold text-main mb-1" id="projectActiveTitle">Project</h5>
+        <p class="mb-0 text-muted" style="font-size: 13px;">Currently holds <span id="projectActiveCount" class="fw-bold text-main fs-5">0</span> strictly active issues.</p>
+      </div>
+      <div class="modal-footer border-top-0 d-flex justify-content-center p-2">
+        <button type="button" class="btn btn-primary btn-sm px-4 rounded-pill" data-bs-dismiss="modal">Acknowledge</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="createBugModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold text-main">Report New Ticket</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="createBugForm">
+          <div class="modal-body">
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">PROJECT TARGET</label>
+                    <select class="form-select" id="bugProject">
+                        </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">RELATED TICKET ID <span class="fw-normal text-muted">(Optional)</span></label>
+                    <input type="text" class="form-control" id="bugRelated" placeholder="e.g. BUG-1021">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">TICKET TITLE</label>
+                <textarea class="form-control" id="bugDescription" rows="2" required placeholder="e.g., Application crashes during initial login on iOS 16..."></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">INITIAL COMMENT <span class="fw-normal text-muted">(Optional context/steps to reproduce)</span></label>
+                <div id="create-quill-editor" style="height: 120px; background: var(--surface);"></div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">PRIORITY</label>
+                    <select class="form-select" id="bugPriority">
+                        <option value="Low">Low</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">TAG / CATEGORY</label>
+                    <select class="form-select" id="bugTag">
+                        <option value="Frontend">Frontend</option>
+                        <option value="Backend">Backend</option>
+                        <option value="Database">Database</option>
+                        <option value="UI/UX">UI/UX</option>
+                        <option value="Security">Security</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">ASSIGNEE <span class="fw-normal text-muted">(Locked to current user)</span></label>
+                    <select class="form-select assignee-input disabled-input" id="bugAssignee" style="pointer-events: none; opacity: 0.7;">
+                        <option value="Admin">Admin</option>
+                        <option value="Developer">Developer</option>
+                        <option value="QA Tester">QA Tester</option>
+                        <option value="Unassigned">Unassigned</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">DUE DATE</label>
+                    <input type="date" class="form-control" id="bugDueDate">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">ATTACHMENTS <span class="fw-normal text-muted">(Optional Screenshots/Logs)</span></label>
+                <input class="form-control" type="file" id="bugAttachments" multiple accept="image/*,.pdf,.txt,.log">
+            </div>
+            
+          </div>
+          <div class="modal-footer border-top-0">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn text-white" style="background: var(--primary)">Save Ticket</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="detailsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold text-main"><i class="fa-solid fa-list-check text-info me-2"></i> Ticket Center</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      
+      <div class="modal-body">
+        <ul class="nav nav-tabs mb-3" id="detailsTabs" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#tab-details" type="button">Details & Discussion</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button">Audit Trail</button></li>
+        </ul>
+        
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tab-details">
+                <div id="detailsModalBody"></div>
+            </div>
+            <div class="tab-pane fade" id="tab-audit">
+                <div class="comment-box" style="max-height: 350px;" id="auditTrailBody"></div>
+            </div>
+        </div>
+      </div>
+      
+      <div class="modal-footer border-top-0 pt-0">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="editBugModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold text-main">Edit Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      
+      <div class="modal-body py-0">
+          <form id="editBugForm">
+            <input type="hidden" id="editBugId"> 
+            
+            <div class="mb-3 mt-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">PROJECT</label>
+                <select class="form-select" id="editBugProject">
+                    </select>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">TICKET TITLE</label>
+                <input type="text" class="form-control" id="editBugDescription" required>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">STATUS</label>
+                    <select class="form-select" id="editBugStatus">
+                        <option value="Open">Open</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Paused">Paused</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">PRIORITY</label>
+                    <select class="form-select" id="editBugPriority">
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">TAG</label>
+                    <select class="form-select" id="editBugTag">
+                        <option value="Frontend">Frontend</option>
+                        <option value="Backend">Backend</option>
+                        <option value="Database">Database</option>
+                        <option value="UI/UX">UI/UX</option>
+                        <option value="Security">Security</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold text-main" style="font-size: 0.8rem;">ASSIGNEE</label>
+                    <select class="form-select assignee-input" id="editBugAssignee">
+                        <option value="Admin">Admin</option>
+                        <option value="Developer">Developer</option>
+                        <option value="QA Tester">QA Tester</option>
+                        <option value="Unassigned">Unassigned</option>
+                    </select>
+                </div>
+            </div>
+            <div class="text-end mb-3">
+                <button type="submit" class="btn btn-sm text-white edit-btn" style="background: var(--primary)">Update Details</button>
+            </div>
+          </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="downloadConfirmModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold text-main">Confirm Download</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center py-4">
+        <i class="fa-solid fa-file-arrow-down fs-1 text-primary mb-3"></i>
+        <p class="mb-0 text-main fw-medium">Do you want to download the <span id="downloadFormatText" class="fw-bold text-uppercase"></span> file?</p>
+      </div>
+      <div class="modal-footer border-top-0 d-flex justify-content-center">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm px-4" id="confirmDownloadBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // --- UNIVERSAL DATE FIX ---
+    // This intercepts every database timestamp and forces it to parse 
+    // as UTC if the "Z" was missing from the older tickets.
+    function getSafeDate(dateStr) {
+        if (!dateStr) return new Date();
+        if (typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+')) {
+            return new Date(dateStr + 'Z');
+        }
+        return new Date(dateStr);
+    }
+
+    let allBugs = []; 
+    let allProjects = []; 
+    let currentFilteredBugs = []; 
+    let currentView = 'database'; 
+    let statusChartInstance = null;
+    let priorityChartInstance = null;
+    let devChartInstance = null;
+    let pendingDownloadFormat = ''; 
+
+    let currentPage = 1;
+    const itemsPerPage = 50; 
+    let isSelectionMode = false;
+    let selectedBugs = new Set();
+
+    let mobileSortType = 'date';
+    let mobileSortOrder = 'desc'; 
+
+    let currentUser = { name: "Guest", email: "guest@bitsradar.com", role: "Viewer", roleVal: "viewer" };
+
+    let quillCreate;
+
+    // --- API ENGINE ---
+    async function fetchWithTimeout(resource, options = {}) {
+        const { timeout = 5000 } = options;
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), timeout);
+        try {
+            const response = await fetch(resource, { ...options, signal: controller.signal });
+            clearTimeout(id);
+            return response;
+        } catch (error) {
+            clearTimeout(id);
+            throw error;
+        }
+    }
+
+    async function executeApiSafe(fetchCallPromise) {
+        const overlay = document.getElementById('network-overlay');
+        const loadingState = document.getElementById('network-loading-state');
+        const errorState = document.getElementById('network-error-state');
+        const errorText = document.getElementById('network-error-text');
+
+        let isResolved = false;
+        
+        const loaderTimeout = setTimeout(() => {
+            if (!isResolved) {
+                overlay.style.display = 'flex';
+                loadingState.style.display = 'block';
+                errorState.style.display = 'none';
+            }
+        }, 500);
+
+        try {
+            const response = await fetchCallPromise;
+            isResolved = true;
+            clearTimeout(loaderTimeout);
+            overlay.style.display = 'none';
+            
+            if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+            return response;
+            
+        } catch (error) {
+            isResolved = true;
+            clearTimeout(loaderTimeout);
+            overlay.style.display = 'flex';
+            loadingState.style.display = 'none';
+            errorState.style.display = 'block';
+            
+            if (error.name === 'AbortError') errorText.innerText = "Timeout Error: No response after 5 seconds. (Potential MongoDB Connection Error)";
+            else if (error.message.includes('fetch')) errorText.innerText = "Network Error: Failed to connect to the server.";
+            else errorText.innerText = "Operation Failed: " + error.message;
+            
+            return null;
+        }
+    }
+
+    function closeNetworkOverlay() {
+        document.getElementById('network-overlay').style.display = 'none';
+    }
+
+    function setDbStatus(success) {
+        const badge = document.getElementById('db-connection-status');
+        const sidebarBadge = document.getElementById('sidebar-db-status');
+        if (success) {
+            if(badge) badge.innerHTML = '<span class="fw-bold" style="color: #166534; background-color: #dcfce7; padding: 4px 12px; border-radius: 20px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-circle-check"></i> Database connected</span>';
+            if(sidebarBadge) sidebarBadge.innerHTML = '<i class="fa-solid fa-satellite-dish text-success" style="font-size: 18px; display: block; margin-bottom: 5px;"></i> Database Connected';
+        } else {
+            if(badge) badge.innerHTML = '<span class="fw-bold" style="color: #991b1b; background-color: #fee2e2; padding: 4px 12px; border-radius: 20px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-triangle-exclamation"></i> Error connecting database</span>';
+            if(sidebarBadge) sidebarBadge.innerHTML = '<i class="fa-solid fa-satellite-dish text-danger" style="font-size: 18px; display: block; margin-bottom: 5px;"></i> Connection Error';
+        }
+    }
+
+    // --- LOGIN SYSTEM LOGIC ---
+    const loginRoles = {
+        'manager': { name: 'Admin', pass: 'admin', role: 'Project Manager' },
+        'developer': { name: 'Developer', pass: 'developer', role: 'Developer' },
+        'tester': { name: 'QA Tester', pass: 'tester', role: 'Tester' },
+        'viewer': { name: 'Guest', pass: 'guest', role: 'Viewer' }
+    };
+
+    function handleLoginRoleChange() {
+        const role = document.getElementById('loginRole').value;
+        document.getElementById('loginPassword').value = loginRoles[role].pass;
+    }
+
+    const SESSION_DURATION = 60 * 60 * 1000; 
+
+    function initSession() {
+        const session = localStorage.getItem('bitsSession');
+        if (session) {
+            const data = JSON.parse(session);
+            if (Date.now() - data.timestamp < SESSION_DURATION) {
+                currentUser = data.user;
+                applyUserSession();
+                document.getElementById('login-overlay').style.display = 'none';
+                fetchAppData(); 
+                return;
+            }
+        }
+        document.getElementById('login-overlay').style.display = 'flex';
+        document.getElementById('login-overlay').style.opacity = '1';
+    }
+
+    function performLogin(e) {
+        e.preventDefault();
+        const roleVal = document.getElementById('loginRole').value;
+        const roleData = loginRoles[roleVal];
+        
+        currentUser = { name: roleData.name, email: `${roleData.pass}@bitsradar.com`, role: roleData.role, roleVal: roleVal };
+        localStorage.setItem('bitsSession', JSON.stringify({ user: currentUser, timestamp: Date.now() }));
+        
+        const blurLoader = document.getElementById('blur-loader');
+        document.getElementById('blur-loader-text').innerText = 'Authenticating...';
+        blurLoader.style.display = 'flex';
+        void blurLoader.offsetWidth;
+        blurLoader.style.opacity = '1';
+
+        setTimeout(() => {
+            applyUserSession();
+            document.getElementById('login-overlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('login-overlay').style.display = 'none'; }, 500);
+
+            fetchAppData();
+
+            blurLoader.style.opacity = '0';
+            setTimeout(() => { blurLoader.style.display = 'none'; }, 300);
+        }, 1000);
+    }
+    
+    function handleLogoutClick() {
+        const blurLoader = document.getElementById('blur-loader');
+        document.getElementById('blur-loader-text').innerText = 'Logging out...';
+        blurLoader.style.display = 'flex';
+        void blurLoader.offsetWidth; 
+        blurLoader.style.opacity = '1';
+
+        setTimeout(() => {
+            // Update last seen so they get fresh unread counts upon next login
+            localStorage.setItem('bitsLastSeen_' + currentUser.name, Date.now());
+            localStorage.removeItem('bitsSession');
+            document.getElementById('login-overlay').style.display = 'flex';
+            document.getElementById('login-overlay').style.opacity = '1';
+            
+            blurLoader.style.opacity = '0';
+            setTimeout(() => { blurLoader.style.display = 'none'; }, 300);
+            
+            document.getElementById('sidebar').classList.remove('show');
+            if(isSelectionMode) toggleSelectionMode(); 
+            switchView('database', document.getElementById('nav-database'));
+        }, 1000);
+    }
+
+    function applyUserSession() {
+        document.documentElement.setAttribute('data-role', currentUser.roleVal);
+        document.getElementById('profile-name').innerText = currentUser.name;
+        document.getElementById('profile-role').innerText = currentUser.role;
+        document.getElementById('profile-avatar').innerText = currentUser.name.charAt(0);
+        document.getElementById('profile-avatar').style.backgroundColor = getAvatarColor(currentUser.name);
+
+        document.getElementById('mobile-profile-name').innerText = currentUser.name;
+        document.getElementById('mobile-profile-role').innerText = currentUser.role;
+        document.getElementById('mobile-profile-avatar').innerText = currentUser.name.charAt(0);
+        document.getElementById('mobile-profile-avatar').style.backgroundColor = getAvatarColor(currentUser.name);
+        
+        updateTeamAvatars(currentUser.roleVal);
+    }
+    
+    function updateTeamAvatars(roleVal) {
+        const avatarGroup = document.getElementById('team-avatar-group');
+        let avatars = [];
+        if (roleVal === 'manager') avatars = [{l:'D', c:'#48bb78'}, {l:'T', c:'#ecc94b'}, {l:'G', c:'#a0aec0'}];
+        else if (roleVal === 'developer') avatars = [{l:'A', c:'#4299e1'}, {l:'T', c:'#ecc94b'}, {l:'G', c:'#a0aec0'}];
+        else if (roleVal === 'tester') avatars = [{l:'A', c:'#4299e1'}, {l:'D', c:'#48bb78'}, {l:'G', c:'#a0aec0'}];
+        else if (roleVal === 'viewer') avatars = [{l:'A', c:'#4299e1'}, {l:'D', c:'#48bb78'}, {l:'T', c:'#ecc94b'}];
+
+        avatarGroup.innerHTML = avatars.map(a => `<div class="text-avatar shadow-sm" style="background-color: ${a.c}; width: 28px; height: 28px; font-size: 12px; border: 2px solid var(--surface); margin-left: -8px;">${a.l}</div>`).join('');
+    }
+
+    function getAvatarColor(name) {
+        const colors = ['#f56565', '#ed8936', '#ecc94b', '#48bb78', '#38b2ac', '#4299e1', '#667eea', '#9f7aea'];
+        let hash = 0;
+        if (!name || name.length === 0) return '#a0aec0';
+        for (let i = 0; i < name.length; i++) { hash = name.charCodeAt(i) + ((hash << 5) - hash); }
+        return colors[Math.abs(hash) % colors.length];
+    }
+    
+    function formatDate(isoStr) {
+        if(!isoStr) return 'N/A';
+        const d = getSafeDate(isoStr); // Using universal fix
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function getResolutionDate(bug) {
+        if(bug.status !== 'Resolved' && bug.status !== 'Fixed' && bug.status !== 'Closed') return null;
+        if(!bug.history) return bug.created_at;
+        const resEvent = [...bug.history].reverse().find(h => h.action.includes('Resolved') || h.action.includes('Closed') || h.action.includes('Fixed'));
+        return resEvent ? resEvent.timestamp : bug.created_at; 
+    }
+
+    function getLastUpdated(bug) {
+        if(!bug.history || bug.history.length === 0) return bug.created_at;
+        return bug.history[bug.history.length-1].timestamp;
+    }
+
+    function toggleFullScreen() {
+        const appWindow = document.getElementById('appWindow');
+        const body = document.body;
+        const icon = document.getElementById('fullscreenIcon');
+        
+        appWindow.classList.toggle('is-fullscreen');
+        body.classList.toggle('is-fullscreen-body');
+        
+        if (appWindow.classList.contains('is-fullscreen')) {
+            icon.classList.remove('fa-expand');
+            icon.classList.add('fa-compress');
+        } else {
+            icon.classList.remove('fa-compress');
+            icon.classList.add('fa-expand');
+        }
+        
+        if(currentView === 'statistics') { setTimeout(renderCharts, 350); }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedProject = sessionStorage.getItem('bitsProjectFilter');
+        const savedPriority = sessionStorage.getItem('bitsPriorityFilter');
+        const savedSort = sessionStorage.getItem('bitsSortFilter');
+        
+        if(savedProject) document.getElementById('projectSelector').value = savedProject;
+        if(savedPriority) document.getElementById('priorityFilter').value = savedPriority;
+        if(savedSort) document.getElementById('sortFilter').value = savedSort;
+        
+        syncMobileUIState();
+        initSession(); 
+
+        quillCreate = new Quill('#create-quill-editor', {
+            theme: 'snow',
+            modules: { toolbar: [['bold', 'italic', 'underline'], [{'list': 'ordered'}, {'list': 'bullet'}], ['code-block']] }
+        });
+    });
+
+    function refreshData() {
+        document.getElementById('globalSearchDesktop').value = '';
+        document.getElementById('globalSearchMobile').value = '';
+        
+        document.getElementById('projectSelector').value = 'All Projects';
+        document.getElementById('priorityFilter').value = 'all';
+        document.getElementById('sortFilter').value = 'default';
+        
+        sessionStorage.removeItem('bitsProjectFilter');
+        sessionStorage.removeItem('bitsPriorityFilter');
+        sessionStorage.removeItem('bitsSortFilter');
+        
+        mobileSortType = 'date';
+        mobileSortOrder = 'desc';
+        syncMobileUIState();
+        
+        fetchAppData(); 
+    }
+
+    const themeCheckboxes = document.querySelectorAll('.theme-toggle-cb');
+    const htmlElement = document.documentElement;
+    let isLightMode = htmlElement.getAttribute('data-theme') !== 'dark';
+    
+    if (localStorage.getItem('theme') === 'dark') {
+        htmlElement.setAttribute('data-theme', 'dark');
+        themeCheckboxes.forEach(cb => cb.checked = true);
+        document.documentElement.style.setProperty('--theme-invert', '1');
+        isLightMode = false;
+        document.getElementById('moon-icon').style.display = 'none';
+        document.getElementById('sun-icon').style.display = 'block';
+    } else {
+        isLightMode = true;
+        document.getElementById('moon-icon').style.display = 'block';
+        document.getElementById('sun-icon').style.display = 'none';
+    }
+
+    
+
+   themeCheckboxes.forEach(cb => cb.addEventListener('change', (e) => {
+        const isChecked = e.target.checked;
+        
+        const rect = e.target.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+
+        const endRadius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+        );
+
+        const performSwap = () => {
+            themeCheckboxes.forEach(box => box.checked = isChecked);
+            
+            const newTheme = isChecked ? 'dark' : 'light';
+            htmlElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.documentElement.style.setProperty('--theme-invert', isChecked ? '1' : '0');
+            
+            isLightMode = !isChecked;
+            document.getElementById('moon-icon').style.display = isLightMode ? 'block' : 'none';
+            document.getElementById('sun-icon').style.display = isLightMode ? 'none' : 'block';
+            
+            if(currentView === 'statistics') {
+                setTimeout(() => { renderCharts(); }, 100);
+            } else if (currentView === 'progress') {
+                renderProgressBoard(currentFilteredBugs);
+            }
+        };
+
+        if (!document.startViewTransition) {
+            performSwap();
+            return;
+        }
+
+        e.target.checked = !isChecked;
+
+        const transition = document.startViewTransition(() => {
+            performSwap();
+        });
+
+        transition.ready.then(() => {
+            document.documentElement.animate(
+                {
+                    clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${endRadius}px at ${x}px ${y}px)`
+                    ],
+                },
+                {
+                    duration: 400, 
+                    easing: "ease-in-out",
+                    pseudoElement: "::view-transition-new(root)",
+                }
+            );
+        });
+    }));
+
+    window.toggleLoginTheme = function(event) {
+        const x = event.clientX;
+        const y = event.clientY;
+        
+        const endRadius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+        );
+
+        const performSwap = () => {
+            const currentTheme = htmlElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            
+            htmlElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            const isChecked = newTheme === 'dark';
+            document.documentElement.style.setProperty('--theme-invert', isChecked ? '1' : '0');
+            
+            themeCheckboxes.forEach(cb => cb.checked = isChecked);
+            
+            isLightMode = !isChecked;
+            document.getElementById('moon-icon').style.display = isLightMode ? 'block' : 'none';
+            document.getElementById('sun-icon').style.display = isLightMode ? 'none' : 'block';
+        };
+
+        if (!document.startViewTransition) {
+            performSwap();
+            return;
+        }
+
+        const transition = document.startViewTransition(performSwap);
+
+        transition.ready.then(() => {
+            document.documentElement.animate(
+                {
+                    clipPath: [
+                        `circle(0px at ${x}px ${y}px)`,
+                        `circle(${endRadius}px at ${x}px ${y}px)`
+                    ],
+                },
+                {
+                    duration: 300, 
+                    easing: "ease-in-out",
+                    pseudoElement: "::view-transition-new(root)",
+                }
+            );
+        });
+    };
+
+    window.setFilter = function(filterId, value) {
+        const filterEl = document.getElementById(filterId);
+        if(filterEl) {
+            filterEl.value = value;
+            applyFilters();
+        }
+    };
+
+    function syncSearch(val) {
+        document.getElementById('globalSearchDesktop').value = val;
+        document.getElementById('globalSearchMobile').value = val;
+        applyFilters();
+    }
+
+    function setMobileProject(proj) {
+        document.getElementById('projectSelector').value = proj;
+        syncMobileUIState();
+        applyFilters();
+    }
+    function setMobilePriority(prio) {
+        document.getElementById('priorityFilter').value = prio;
+        syncMobileUIState();
+        applyFilters();
+    }
+    function setMobileSortType(type) {
+        mobileSortType = type;
+        if(type === 'name') mobileSortOrder = 'asc'; 
+        else mobileSortOrder = 'desc'; 
+        applyMobileSortToMain();
+    }
+    function toggleMobileSortOrder() {
+        mobileSortOrder = mobileSortOrder === 'asc' ? 'desc' : 'asc';
+        applyMobileSortToMain();
+    }
+    function applyMobileSortToMain() {
+        let val = 'default';
+        if (mobileSortType === 'date' && mobileSortOrder === 'desc') val = 'default';
+        if (mobileSortType === 'date' && mobileSortOrder === 'asc') val = 'oldest';
+        if (mobileSortType === 'name' && mobileSortOrder === 'asc') val = 'az';
+        if (mobileSortType === 'name' && mobileSortOrder === 'desc') val = 'za';
+        
+        document.getElementById('sortFilter').value = val;
+        syncMobileUIState();
+        applyFilters();
+    }
+    
+    function syncMobileUIState() {
+        const proj = document.getElementById('projectSelector').value;
+        document.querySelectorAll('.mob-proj-btn').forEach(btn => btn.classList.remove('active'));
+        const activeProjBtn = document.querySelector(`.mob-proj-btn[data-val="${proj}"]`);
+        if(activeProjBtn) activeProjBtn.classList.add('active');
+
+        const prio = document.getElementById('priorityFilter').value;
+        document.querySelectorAll('.mob-prio-btn').forEach(btn => btn.classList.remove('active'));
+        const activePrioBtn = document.querySelector(`.mob-prio-btn[data-val="${prio}"]`);
+        if(activePrioBtn) activePrioBtn.classList.add('active');
+
+        const sortVal = document.getElementById('sortFilter').value;
+        if(sortVal === 'default') { mobileSortType = 'date'; mobileSortOrder = 'desc'; }
+        if(sortVal === 'oldest') { mobileSortType = 'date'; mobileSortOrder = 'asc'; }
+        if(sortVal === 'az') { mobileSortType = 'name'; mobileSortOrder = 'asc'; }
+        if(sortVal === 'za') { mobileSortType = 'name'; mobileSortOrder = 'desc'; }
+
+        document.querySelectorAll('.mob-sort-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('mob-sort-' + mobileSortType).classList.add('active');
+        
+        const dirIcon = document.getElementById('mob-sort-dir-icon');
+        const dirText = document.getElementById('mob-sort-dir-text');
+        if(mobileSortOrder === 'asc') {
+            dirIcon.className = 'fa-solid fa-arrow-up-wide-short fs-3 mb-1';
+            dirText.innerText = 'Ascending';
+        } else {
+            dirIcon.className = 'fa-solid fa-arrow-down-short-wide fs-3 mb-1';
+            dirText.innerText = 'Descending';
+        }
+    }
+
+    // --- VIEW SWITCHING ---
+    window.switchView = function(viewId, navElement, pageTitle) {
+        currentView = viewId;
+        
+        document.querySelectorAll('.content-section').forEach(sec => sec.classList.add('d-none'));
+        
+        document.querySelectorAll('.nav-view-link').forEach(link => {
+            link.classList.remove('active');
+        });
+        
+        document.getElementById('view-' + viewId).classList.remove('d-none');
+        if(navElement) {
+            navElement.classList.add('active');
+        }
+        
+        const mainToolbar = document.getElementById('main-toolbar');
+        const desktopFilters = document.getElementById('desktop-filters');
+        const mobileFilters = document.getElementById('mobile-filters-trigger');
+        const mobileActionsGroup = document.getElementById('mobile-actions-group');
+        const desktopSelectBtn = document.getElementById('desktop-select-btn');
+        const mobileSelectBtn = document.getElementById('mobile-select-btn');
+        
+        const dbDownloadGrpDesktop = document.getElementById('db-download-group-desktop');
+        const pdfBtnDesktop = document.querySelector('#desktop-filters .pdf-only-download-btn');
+        const createBtnDesktop = document.querySelector('#desktop-filters .create-btn');
+        
+        const dbDownloadGrpMobile = document.getElementById('db-download-group-mobile');
+        const pdfBtnMobile = document.querySelector('#mobile-actions-group .pdf-only-download-btn');
+        const createBtnMobile = document.querySelector('#mobile-actions-group .create-btn');
+
+        mainToolbar.style.setProperty('display', 'flex', 'important');
+        document.getElementById('main-insight-card').style.display = 'flex';
+        
+        desktopFilters.className = 'd-none d-lg-flex flex-nowrap align-items-center gap-2 flex-grow-1 order-lg-2 justify-content-lg-end';
+        mobileFilters.className = 'd-flex d-lg-none flex-nowrap align-items-center justify-content-between gap-2 w-100 order-3 mt-1';
+        mobileActionsGroup.className = 'd-flex d-lg-none gap-2 flex-shrink-0 order-2 ms-auto align-items-center';
+
+        dbDownloadGrpDesktop.classList.remove('d-none');
+        pdfBtnDesktop.classList.remove('d-flex'); pdfBtnDesktop.classList.add('d-none');
+        createBtnDesktop.classList.remove('d-none'); createBtnDesktop.classList.add('d-flex');
+        
+        if(dbDownloadGrpMobile) dbDownloadGrpMobile.classList.remove('d-none');
+        if(pdfBtnMobile) { pdfBtnMobile.classList.remove('d-flex'); pdfBtnMobile.classList.add('d-none'); }
+        if(createBtnMobile) { createBtnMobile.classList.remove('d-none'); createBtnMobile.classList.add('d-flex'); }
+
+        if(isSelectionMode) toggleSelectionMode();
+
+        if (viewId === 'profile' || viewId === 'about' || viewId === 'projects') {
+            mainToolbar.style.setProperty('display', 'none', 'important'); 
+            document.getElementById('main-insight-card').style.display = 'none';
+            document.getElementById('view-title').innerText = viewId === 'profile' ? 'My Profile' : viewId === 'about' ? 'System Documentation' : 'Projects Portfolio';
+            if(viewId === 'profile') populateProfileView();
+            if(viewId === 'projects') renderProjectsView();
+        } else if (viewId === 'statistics') {
+            desktopFilters.className = 'd-none';
+            mobileFilters.className = 'd-none';
+            mobileActionsGroup.className = 'd-none';
+            
+            dbDownloadGrpDesktop.classList.add('d-none');
+            pdfBtnDesktop.classList.remove('d-none'); pdfBtnDesktop.classList.add('d-flex');
+            createBtnDesktop.classList.remove('d-flex'); createBtnDesktop.classList.add('d-none');
+            
+            if(dbDownloadGrpMobile) dbDownloadGrpMobile.classList.add('d-none');
+            if(pdfBtnMobile) { pdfBtnMobile.classList.remove('d-none'); pdfBtnMobile.classList.add('d-flex'); }
+            if(createBtnMobile) { createBtnMobile.classList.remove('d-flex'); createBtnMobile.classList.add('d-none'); }
+
+            document.getElementById('view-title').innerText = 'Statistics Report';
+            setTimeout(() => { renderCharts(); }, 100);
+        } else if (viewId === 'progress') {
+            dbDownloadGrpDesktop.classList.add('d-none');
+            pdfBtnDesktop.classList.remove('d-none'); pdfBtnDesktop.classList.add('d-flex');
+            desktopSelectBtn.style.display = 'none';
+            if(mobileSelectBtn) mobileSelectBtn.style.display = 'none';
+            
+            if(dbDownloadGrpMobile) dbDownloadGrpMobile.classList.add('d-none');
+            if(pdfBtnMobile) { pdfBtnMobile.classList.remove('d-none'); pdfBtnMobile.classList.add('d-flex'); }
+
+            document.getElementById('view-title').innerText = 'Progress Board';
+            applyFilters();
+        } else {
+            document.getElementById('view-title').innerText = pageTitle || 'Active Database';
+            desktopSelectBtn.style.display = 'flex';
+            if(mobileSelectBtn) mobileSelectBtn.style.display = 'flex';
+            currentPage = 1;
+            applyFilters(); 
+        }
+        
+        const sidebar = document.getElementById('sidebar');
+        if(sidebar) sidebar.classList.remove('show');
+    };
+
+    function populateProfileView() {
+        document.getElementById('page-profile-name').innerText = currentUser.name;
+        document.getElementById('page-profile-email').innerText = currentUser.email;
+        document.getElementById('page-profile-role').innerText = currentUser.role;
+        const av = document.getElementById('page-profile-avatar');
+        av.innerText = currentUser.name.charAt(0);
+        av.style.backgroundColor = getAvatarColor(currentUser.name);
+
+        let assignedCount = 0; let resolvedCount = 0;
+        allBugs.forEach(b => {
+            if(b.assignee === currentUser.name) {
+                if(b.status === 'Resolved' || b.status === 'Closed' || b.status === 'Fixed') resolvedCount++;
+                else assignedCount++;
+            }
+        });
+        document.getElementById('stat-assigned').innerText = assignedCount;
+        document.getElementById('stat-resolved').innerText = resolvedCount;
+    }
+
+    function promptDownload(format) {
+        pendingDownloadFormat = format;
+        document.getElementById('downloadFormatText').innerText = format;
+        const modalEl = document.getElementById('downloadConfirmModal');
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+
+    document.getElementById('confirmDownloadBtn').addEventListener('click', () => {
+        const modalEl = document.getElementById('downloadConfirmModal');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        modal.hide();
+        
+        if (pendingDownloadFormat === 'csv') exportCSV();
+        else if (pendingDownloadFormat === 'pdf') exportPDF();
+        else if (pendingDownloadFormat === 'json') exportJSON();
+    });
+
+    function exportPDF() {
+        let elementId = 'bug-table-container';
+        let filename = 'BITS_RADAR_Report.pdf';
+        
+        if (currentView === 'progress') {
+            elementId = 'progress-cards-container';
+            filename = 'BITS_Progress_Board.pdf';
+        } else if (currentView === 'statistics') {
+            elementId = 'view-statistics';
+            filename = 'BITS_Statistics.pdf';
+        }
+
+        const element = document.getElementById(elementId);
+        const pg = document.getElementById('pagination-controls');
+        if(pg) pg.style.display = 'none';
+
+        const opt = { 
+            margin: 0.5, 
+            filename: filename, 
+            html2canvas: { scale: 2 }, 
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'landscape' } 
+        };
+        
+        html2pdf().set(opt).from(element).save().then(() => {
+            if (currentView === 'database' || currentView === 'resolved' || currentView === 'pending' || currentView === 'recheck') renderPagination();
+        });
+    }
+    
+    function exportCSV() {
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "ID,Project,Tag,Title,Status,Priority,Assignee,Created Date,Resolved/Updated Date\n";
+        
+        currentFilteredBugs.forEach(b => {
+            let resDate = getResolutionDate(b) ? formatDate(getResolutionDate(b)) : formatDate(getLastUpdated(b));
+            let cleanDesc = (b.description || '').replace(/<[^>]*>?/gm, '');
+            let row = [
+                b.bug_id, b.project || 'General', b.tag || 'General', 
+                `"${cleanDesc.replace(/"/g, '""')}"`, 
+                b.status, b.priority, b.assignee, 
+                formatDate(b.created_at), resDate // Format Date uses getSafeDate securely
+            ].join(",");
+            csvContent += row + "\n";
+        });
+        
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `BITS_Export_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function exportJSON() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentFilteredBugs, null, 2));
+        const link = document.createElement("a");
+        link.setAttribute("href", dataStr);
+        link.setAttribute("download", `BITS_Export_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    async function fetchAppData() {
+        const projRes = await executeApiSafe(fetchWithTimeout('/api/projects', { timeout: 5000 }));
+        if (projRes) {
+            allProjects = await projRes.json();
+            populateProjectDropdowns();
+        }
+
+        const bugRes = await executeApiSafe(fetchWithTimeout('/api/bugs', { timeout: 5000 }));
+        if (bugRes) {
+            allBugs = await bugRes.json(); 
+            setDbStatus(true);
+            applyFilters(); 
+            checkUnreadNotifications(); 
+        } else {
+            setDbStatus(false);
+        }
+    }
+
+    function getProjectIcon(name) {
+        let n = name.toLowerCase();
+        if(n.includes('e-commerce')) return 'fa-cart-shopping';
+        if(n.includes('mobile')) return 'fa-mobile-screen-button';
+        if(n.includes('gov')) return 'fa-building-columns';
+        if(name === 'All Projects') return 'fa-layer-group';
+        return 'fa-folder';
+    }
+
+    function populateProjectDropdowns() {
+        const desktopSel = document.getElementById('projectSelector');
+        const modalSel = document.getElementById('bugProject');
+        const mobileContainer = document.getElementById('mobile-project-filters');
+
+        let desktopHtml = '<option value="All Projects">All Projects</option>';
+        let modalHtml = '';
+        let mobileHtml = `<div class="mob-proj-btn active" data-val="All Projects" onclick="setMobileProject('All Projects')"><i class="fa-solid fa-layer-group fs-3 mb-1"></i><span>All Projects</span></div>`;
+
+        allProjects.forEach(p => {
+            desktopHtml += `<option value="${p.name}">${p.name}</option>`;
+            modalHtml += `<option value="${p.name}">${p.name}</option>`;
+            mobileHtml += `<div class="mob-proj-btn" data-val="${p.name}" onclick="setMobileProject('${p.name}')"><i class="fa-solid ${getProjectIcon(p.name)} fs-3 mb-1"></i><span>${p.name.substring(0, 10)}</span></div>`;
+        });
+
+        desktopSel.innerHTML = desktopHtml;
+        modalSel.innerHTML = modalHtml;
+        mobileContainer.innerHTML = mobileHtml;
+
+        const savedProj = sessionStorage.getItem('bitsProjectFilter');
+        if(savedProj) desktopSel.value = savedProj;
+        syncMobileUIState();
+    }
+
+    document.getElementById('createProjectForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = {
+            name: document.getElementById('newProjectName').value,
+            start_range: document.getElementById('newProjectStart').value,
+            end_range: document.getElementById('newProjectEnd').value
+        };
+        
+        const response = await executeApiSafe(fetchWithTimeout('/api/projects', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), timeout: 5000 }));
+        if (response) {
+            bootstrap.Modal.getInstance(document.getElementById('createProjectModal')).hide();
+            document.getElementById('createProjectForm').reset();
+            fetchAppData(); 
+        }
+    });
+
+    function renderProjectsView() {
+        const container = document.getElementById('project-cards-container');
+        container.innerHTML = '';
+        
+        if (allProjects.length === 0) {
+            container.innerHTML = '<div class="col-12 text-center text-muted py-5">No projects found.</div>';
+            return;
+        }
+
+        allProjects.forEach(proj => {
+            const projBugs = allBugs.filter(b => b.project === proj.name);
+            const total = projBugs.length;
+            const active = projBugs.filter(b => b.status === 'Open' || b.status === 'In Progress').length;
+            const paused = projBugs.filter(b => b.status === 'Paused').length;
+            const solved = projBugs.filter(b => b.status === 'Resolved' || b.status === 'Closed' || b.status === 'Fixed').length;
+            const deleted = proj.deleted_count || 0;
+
+            container.innerHTML += `
+                <div class="col-md-6 col-lg-4">
+                    <div class="project-stat-card shadow-sm" onclick="showProjectActiveCount('${proj.name}', ${active})">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold text-main m-0"><i class="fa-solid ${getProjectIcon(proj.name)} text-primary me-2"></i> ${proj.name}</h5>
+                        </div>
+                        <span class="badge bg-secondary opacity-75 mb-3">ID Series: BUG-${proj.start_range} to BUG-${proj.end_range}</span>
+                        
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 13px; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 5px;">
+                            <span>Total Created:</span> <strong class="text-main">${total}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 13px; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 5px;">
+                            <span>Currently Active:</span> <strong class="text-primary">${active}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 13px; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 5px;">
+                            <span>Solved:</span> <strong class="text-success">${solved}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 13px; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 5px;">
+                            <span>Paused:</span> <strong class="text-warning">${paused}</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 13px;">
+                            <span>Deleted:</span> <strong class="text-danger">${deleted}</strong>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    window.showProjectActiveCount = function(name, count) {
+        document.getElementById('projectActiveTitle').innerText = name;
+        document.getElementById('projectActiveCount').innerText = count;
+        const modal = new bootstrap.Modal(document.getElementById('projectActiveModal'));
+        modal.show();
+    };
+
+    function applyFilters() {
+        if(currentView === 'projects') return;
+
+        const globalTerm = document.getElementById('globalSearchDesktop').value.toLowerCase();
+        const projectFilter = document.getElementById('projectSelector').value;
+        const statusFilter = document.getElementById('statusFilter') ? document.getElementById('statusFilter').value : 'all';
+        const assigneeFilter = document.getElementById('assigneeFilter') ? document.getElementById('assigneeFilter').value : 'all';
+        const priorityFilter = document.getElementById('priorityFilter').value;
+        const sortFilter = document.getElementById('sortFilter').value;
+        
+        sessionStorage.setItem('bitsProjectFilter', projectFilter);
+        sessionStorage.setItem('bitsPriorityFilter', priorityFilter);
+        sessionStorage.setItem('bitsSortFilter', sortFilter);
+
+        syncMobileUIState(); 
+
+        currentFilteredBugs = allBugs.filter(bug => {
+            if (projectFilter !== 'All Projects' && (bug.project || 'General') !== projectFilter) return false;
+            
+            if (statusFilter !== 'all' && bug.status !== statusFilter) return false;
+            if (assigneeFilter !== 'all' && bug.assignee !== assigneeFilter) return false;
+
+            if (currentView === 'progress' && (bug.status === 'Pending Approval' || bug.status === 'Recheck')) return false;
+
+            if (currentView === 'database' && (bug.status === 'Resolved' || bug.status === 'Fixed' || bug.status === 'Closed')) return false;
+            if (currentView === 'resolved' && (bug.status !== 'Resolved' && bug.status !== 'Fixed' && bug.status !== 'Closed')) return false;
+            if (currentView === 'pending' && bug.status !== 'Pending Approval') return false;
+            if (currentView === 'recheck' && bug.status !== 'Recheck') return false;
+            
+            if (priorityFilter !== 'all' && bug.priority !== priorityFilter) return false;
+            
+            if (globalTerm && !(
+                bug.bug_id.toLowerCase().includes(globalTerm) ||
+                (bug.description || '').toLowerCase().includes(globalTerm) ||
+                (bug.assignee && bug.assignee.toLowerCase().includes(globalTerm)) ||
+                (bug.tag && bug.tag.toLowerCase().includes(globalTerm))
+            )) { return false; }
+            return true;
+        });
+
+        // Using getSafeDate to sort old and new bugs accurately
+        currentFilteredBugs.sort((a, b) => {
+            const timeA = a.created_at ? getSafeDate(a.created_at).getTime() : 0;
+            const timeB = b.created_at ? getSafeDate(b.created_at).getTime() : 0;
+            if (sortFilter === 'default') return timeB - timeA; 
+            if (sortFilter === 'oldest') return timeA - timeB;
+            if (sortFilter === 'az') return (a.description||'').localeCompare(b.description||'');
+            if (sortFilter === 'za') return (b.description||'').localeCompare(a.description||'');
+            return 0;
+        });
+
+        document.getElementById('ticket-subtitle').innerText = `${currentFilteredBugs.length} Tickets Showing`;
+        
+        const projBugs = projectFilter === 'All Projects' ? allBugs : allBugs.filter(b => (b.project || 'General') === projectFilter);
+        const total = projBugs.length;
+        const open = projBugs.filter(b => b.status === 'Open' || b.status === 'In Progress').length;
+        const fixed = projBugs.filter(b => b.status === 'Fixed' || b.status === 'Resolved' || b.status === 'Closed').length;
+        
+        document.getElementById('insight-project-title').innerText = `${projectFilter} Insight`;
+        document.getElementById('count-total').innerText = total;
+        document.getElementById('count-open').innerText = open;
+        document.getElementById('count-fixed').innerText = fixed;
+        const percent = total === 0 ? 0 : Math.round((fixed / total) * 100);
+        document.getElementById('progress-percentage').innerText = `${percent}%`;
+
+        clearBulkSelection(); 
+
+        if (currentView === 'progress') renderProgressBoard(currentFilteredBugs);
+        else if (currentView === 'statistics') renderCharts();
+        else {
+            const maxPages = Math.ceil(currentFilteredBugs.length / itemsPerPage) || 1;
+            if (currentPage > maxPages) currentPage = maxPages;
+            const startIdx = (currentPage - 1) * itemsPerPage;
+            const paginatedBugs = currentFilteredBugs.slice(startIdx, startIdx + itemsPerPage);
+            
+            if (currentView === 'database') renderTable(paginatedBugs);
+            else if (currentView === 'resolved') renderResolvedTable(paginatedBugs);
+            else if (currentView === 'pending') renderPendingTable(paginatedBugs);
+            else if (currentView === 'recheck') renderRecheckTable(paginatedBugs);
+            
+            renderPagination();
+        }
+    }
+
+    function renderTable(bugsArray) {
+        const table = document.getElementById('bug-table');
+        const tbody = document.getElementById('bug-table-body');
+        const emptyState = document.getElementById('empty-state');
+
+        if (bugsArray.length === 0) {
+            emptyState.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            emptyState.style.display = 'none';
+            table.style.display = 'table';
+            tbody.innerHTML = ''; 
+            
+            const startIdx = (currentPage - 1) * itemsPerPage;
+
+            bugsArray.forEach((bug, index) => {
+                let statusClass = bug.status === 'In Progress' ? 'text-inprogress' : bug.status === 'Paused' ? 'text-paused' : (bug.status === 'Resolved' || bug.status === 'Fixed') ? 'text-resolved' : bug.status === 'Closed' ? 'text-closed' : 'text-open';
+                let priorityClass = bug.priority === 'Critical' ? 'text-critical' : bug.priority === 'High' ? 'text-high' : bug.priority === 'Low' ? 'text-low' : 'text-medium';
+
+                const assignee = bug.assignee || 'Unassigned';
+                const avatar = `<div class="text-avatar" style="background-color: ${getAvatarColor(assignee)}; width: 26px; height: 26px; font-size: 11px;">${assignee.charAt(0).toUpperCase()}</div>`;
+                
+                const createdDateStr = formatDate(bug.created_at);
+                const resDate = getResolutionDate(bug);
+                let timelineHtml = `<div style="font-size:10px;"><span class="text-muted">Created:</span> <span class="fw-bold">${createdDateStr}</span></div>`;
+                if (resDate) {
+                    timelineHtml += `<div style="font-size:10px;" class="mt-1"><span class="text-success">Resolved:</span> <span class="fw-bold">${formatDate(resDate)}</span></div>`;
+                } else {
+                    timelineHtml += `<div style="font-size:10px;" class="mt-1"><span class="text-info">Updated:</span> <span class="fw-bold">${formatDate(getLastUpdated(bug))}</span></div>`;
+                }
+
+                const isResolved = (bug.status === 'Fixed' || bug.status === 'Resolved' || bug.status === 'Closed');
+                
+                const fixBtnHtml = !isResolved 
+                    ? `<i class="fa-solid fa-circle-check text-success fix-btn tester-restricted hover-icon" style="cursor:pointer;" onclick="openSingleConfirm('${bug.bug_id}', 'resolve', 'Resolved', 'btn-success')" title="Mark as Resolved"></i>`
+                    : `<i class="fa-solid fa-circle-check text-muted" title="Resolved" style="opacity: 0.5;"></i>`;
+
+                const safeDesc = (bug.description || '').replace(/<[^>]*>?/gm, '');
+                const isChecked = selectedBugs.has(bug.bug_id) ? 'checked' : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="admin-only selection-ui" style="display: ${isSelectionMode ? 'table-cell' : 'none'};">
+                            <input type="checkbox" class="custom-checkbox bug-row-cb" value="${bug.bug_id}" onchange="toggleRowSelection(this)" ${isChecked}>
+                        </td>
+                        <td class="fw-bold text-muted number-ui" style="display: ${isSelectionMode ? 'none' : 'table-cell'}; font-size:11px;">${startIdx + index + 1}</td>
+                        <td class="fw-bold text-muted">${bug.bug_id}</td>
+                        <td class="d-none d-md-table-cell">
+                            <div class="fw-bold text-main" style="font-size:11px;">${bug.project || 'General'}</div>
+                            <span class="badge bg-secondary opacity-75" style="font-size:9px;">${bug.tag || 'General'}</span>
+                        </td>
+                        <td class="title-cell fw-medium text-main d-none d-md-table-cell">${safeDesc}</td>
+                        <td class="${statusClass}">${bug.status}</td>
+                        <td class="${priorityClass} d-none d-md-table-cell">${bug.priority}</td>
+                        <td class="assignee-cell text-main d-none d-md-table-cell"><div class="assignee-wrapper">${avatar} <span class="fw-medium">${assignee}</span></div></td>
+                        <td class="d-none d-md-table-cell">${timelineHtml}</td>
+                        <td class="actions-cell">
+                            <div class="actions-wrapper">
+                                ${fixBtnHtml}
+                                <i class="fa-regular fa-comments text-primary edit-btn hover-icon" style="cursor:pointer;" onclick="openEditModal('${bug.bug_id}')" title="Discussion"></i>
+                                <button class="btn btn-sm btn-info text-white ms-1 fw-bold" style="padding: 2px 8px; font-size: 10px;" onclick="openDetailsModal('${bug.bug_id}')">More</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+        
+        const masterCb = document.getElementById('selectAllCheckbox');
+        if (masterCb) {
+            masterCb.checked = (selectedBugs.size === currentFilteredBugs.length && currentFilteredBugs.length > 0);
+        }
+    }
+
+    function renderResolvedTable(bugsArray) {
+        const table = document.getElementById('resolved-table');
+        const tbody = document.getElementById('resolved-table-body');
+        const emptyState = document.getElementById('empty-state-resolved');
+
+        if (bugsArray.length === 0) {
+            emptyState.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            emptyState.style.display = 'none';
+            table.style.display = 'table';
+            tbody.innerHTML = ''; 
+            
+            const startIdx = (currentPage - 1) * itemsPerPage;
+
+            bugsArray.forEach((bug, index) => {
+                let priorityClass = bug.priority === 'Critical' ? 'text-critical' : bug.priority === 'High' ? 'text-high' : bug.priority === 'Low' ? 'text-low' : 'text-medium';
+
+                const assignee = bug.assignee || 'Unassigned';
+                const avatar = `<div class="text-avatar" style="background-color: ${getAvatarColor(assignee)}; width: 26px; height: 26px; font-size: 11px;">${assignee.charAt(0).toUpperCase()}</div>`;
+                
+                const createdDateStr = formatDate(bug.created_at);
+                const resDate = getResolutionDate(bug);
+                let timelineHtml = `<div style="font-size:10px;"><span class="text-muted">Created:</span> <span class="fw-bold">${createdDateStr}</span></div>`;
+                if (resDate) {
+                    timelineHtml += `<div style="font-size:10px;" class="mt-1"><span class="text-success">Resolved:</span> <span class="fw-bold">${formatDate(resDate)}</span></div>`;
+                }
+
+                const safeDesc = (bug.description || '').replace(/<[^>]*>?/gm, '');
+                const isChecked = selectedBugs.has(bug.bug_id) ? 'checked' : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="admin-only selection-ui" style="display: ${isSelectionMode ? 'table-cell' : 'none'};">
+                            <input type="checkbox" class="custom-checkbox bug-row-cb" value="${bug.bug_id}" onchange="toggleRowSelection(this)" ${isChecked}>
+                        </td>
+                        <td class="fw-bold text-muted number-ui" style="display: ${isSelectionMode ? 'none' : 'table-cell'}; font-size:11px;">${startIdx + index + 1}</td>
+                        <td class="fw-bold text-muted">${bug.bug_id}</td>
+                        <td class="d-none d-md-table-cell">
+                            <div class="fw-bold text-main" style="font-size:11px;">${bug.project || 'General'}</div>
+                            <span class="badge bg-secondary opacity-75" style="font-size:9px;">${bug.tag || 'General'}</span>
+                        </td>
+                        <td class="title-cell fw-medium text-main d-none d-md-table-cell text-decoration-line-through text-muted">${safeDesc}</td>
+                        <td class="text-success fw-bold">${bug.status}</td>
+                        <td class="${priorityClass} d-none d-md-table-cell">${bug.priority}</td>
+                        <td class="assignee-cell text-main d-none d-md-table-cell"><div class="assignee-wrapper">${avatar} <span class="fw-medium">${assignee}</span></div></td>
+                        <td class="d-none d-md-table-cell">${timelineHtml}</td>
+                        <td class="actions-cell">
+                            <div class="actions-wrapper">
+                                <i class="fa-solid fa-circle-check text-muted" title="Resolved" style="opacity: 0.5;"></i>
+                                <i class="fa-regular fa-comments text-primary edit-btn hover-icon" style="cursor:pointer;" onclick="openEditModal('${bug.bug_id}')" title="Discussion"></i>
+                                <button class="btn btn-sm btn-info text-white ms-1 fw-bold" style="padding: 2px 8px; font-size: 10px;" onclick="openDetailsModal('${bug.bug_id}')">More</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+        
+        const masterCb = document.getElementById('selectAllCheckboxRes');
+        if (masterCb) {
+            masterCb.checked = (selectedBugs.size === currentFilteredBugs.length && currentFilteredBugs.length > 0);
+        }
+    }
+
+    function renderPendingTable(bugsArray) {
+        const table = document.getElementById('pending-table');
+        const tbody = document.getElementById('pending-table-body');
+        const emptyState = document.getElementById('empty-state-pending');
+
+        if (bugsArray.length === 0) {
+            emptyState.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            emptyState.style.display = 'none';
+            table.style.display = 'table';
+            tbody.innerHTML = ''; 
+            
+            const startIdx = (currentPage - 1) * itemsPerPage;
+
+            bugsArray.forEach((bug, index) => {
+                const assignee = bug.assignee || 'Unassigned';
+                const avatar = `<div class="text-avatar" style="background-color: ${getAvatarColor(assignee)}; width: 26px; height: 26px; font-size: 11px;">${assignee.charAt(0).toUpperCase()}</div>`;
+                const safeDesc = (bug.description || '').replace(/<[^>]*>?/gm, '');
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="fw-bold text-muted number-ui" style="font-size:11px;">${startIdx + index + 1}</td>
+                        <td class="fw-bold text-muted">${bug.bug_id}</td>
+                        <td class="d-none d-md-table-cell">
+                            <div class="fw-bold text-main" style="font-size:11px;">${bug.project || 'General'}</div>
+                            <span class="badge bg-secondary opacity-75" style="font-size:9px;">${bug.tag || 'General'}</span>
+                        </td>
+                        <td class="title-cell fw-medium text-main d-none d-md-table-cell">${safeDesc}</td>
+                        <td class="text-warning fw-bold">${bug.status}</td>
+                        <td class="assignee-cell text-main d-none d-md-table-cell"><div class="assignee-wrapper">${avatar} <span class="fw-medium">${assignee}</span></div></td>
+                        <td class="actions-cell">
+                            <div class="actions-wrapper">
+                                <i class="fa-solid fa-circle-check text-success hover-icon" style="cursor:pointer;" onclick="openSingleConfirm('${bug.bug_id}', 'resolve', 'Resolved', 'btn-success')" title="Approve & Resolve"></i>
+                                <i class="fa-solid fa-rotate-left text-warning hover-icon" style="cursor:pointer;" onclick="openSingleConfirm('${bug.bug_id}', 'recheck', 'Recheck', 'btn-warning')" title="Return for Recheck"></i>
+                                <button class="btn btn-sm btn-info text-white ms-1 fw-bold" style="padding: 2px 8px; font-size: 10px;" onclick="openDetailsModal('${bug.bug_id}')">More</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+    }
+
+    function renderRecheckTable(bugsArray) {
+        const table = document.getElementById('recheck-table');
+        const tbody = document.getElementById('recheck-table-body');
+        const emptyState = document.getElementById('empty-state-recheck');
+
+        if (bugsArray.length === 0) {
+            emptyState.style.display = 'block';
+            table.style.display = 'none';
+        } else {
+            emptyState.style.display = 'none';
+            table.style.display = 'table';
+            tbody.innerHTML = ''; 
+            
+            const startIdx = (currentPage - 1) * itemsPerPage;
+
+            bugsArray.forEach((bug, index) => {
+                let priorityClass = bug.priority === 'Critical' ? 'text-critical' : bug.priority === 'High' ? 'text-high' : bug.priority === 'Low' ? 'text-low' : 'text-medium';
+                const safeDesc = (bug.description || '').replace(/<[^>]*>?/gm, '');
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="fw-bold text-muted number-ui" style="font-size:11px;">${startIdx + index + 1}</td>
+                        <td class="fw-bold text-muted">${bug.bug_id}</td>
+                        <td class="d-none d-md-table-cell">
+                            <div class="fw-bold text-main" style="font-size:11px;">${bug.project || 'General'}</div>
+                            <span class="badge bg-secondary opacity-75" style="font-size:9px;">${bug.tag || 'General'}</span>
+                        </td>
+                        <td class="title-cell fw-medium text-main d-none d-md-table-cell">${safeDesc}</td>
+                        <td class="text-danger fw-bold">${bug.status}</td>
+                        <td class="${priorityClass} d-none d-md-table-cell">${bug.priority}</td>
+                        <td class="actions-cell">
+                            <div class="actions-wrapper">
+                                <i class="fa-solid fa-circle-check text-success fix-btn hover-icon" style="cursor:pointer;" onclick="openSingleConfirm('${bug.bug_id}', 'resolve', 'Resolved', 'btn-success')" title="Submit for Approval"></i>
+                                <i class="fa-solid fa-rotate-left text-warning hover-icon" style="cursor:pointer;" onclick="openSingleConfirm('${bug.bug_id}', 'recheck', 'Recheck', 'btn-warning')" title="Send back for Recheck"></i>
+                                <button class="btn btn-sm btn-info text-white ms-1 fw-bold" style="padding: 2px 8px; font-size: 10px;" onclick="openDetailsModal('${bug.bug_id}')">More</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+    }
+
+    function renderPagination() {
+        const pgId = currentView === 'database' ? 'pagination-controls' : 'pagination-controls-res';
+        const infoId = currentView === 'database' ? 'page-info' : 'page-info-res';
+        const prevBtnId = currentView === 'database' ? 'prev-page-btn' : 'prev-page-btn-res';
+        const nextBtnId = currentView === 'database' ? 'next-page-btn' : 'next-page-btn-res';
+        
+        const pgContainer = document.getElementById(pgId);
+        if(!pgContainer) return;
+        
+        const total = currentFilteredBugs.length;
+        if (total <= itemsPerPage) {
+            pgContainer.style.display = 'none';
+            return;
+        }
+        pgContainer.style.display = 'flex';
+
+        const maxPages = Math.ceil(total / itemsPerPage);
+        const start = ((currentPage - 1) * itemsPerPage) + 1;
+        const end = Math.min(currentPage * itemsPerPage, total);
+
+        document.getElementById(infoId).innerText = `Showing ${start} to ${end} of ${total} entries`;
+        document.getElementById(prevBtnId).disabled = currentPage === 1;
+        document.getElementById(nextBtnId).disabled = currentPage === maxPages;
+    }
+
+    function changePage(delta) {
+        currentPage += delta;
+        applyFilters(); 
+    }
+
+    function toggleSelectionMode() {
+        isSelectionMode = !isSelectionMode;
+        
+        const normalNav = document.getElementById('normal-nav-items');
+        const selectionNav = document.getElementById('selection-nav-items');
+        const mobFilterDrop = document.getElementById('mobile-filter-dropdown');
+        const mobSelectAllBtn = document.getElementById('mobile-select-all-btn');
+        const mobSelectBtn = document.getElementById('mobile-select-btn');
+
+        if (isSelectionMode) {
+            normalNav.classList.add('d-none');
+            selectionNav.classList.remove('d-none');
+            selectionNav.classList.add('d-flex');
+            
+            if(mobFilterDrop) mobFilterDrop.classList.add('d-none');
+            if(mobSelectBtn) mobSelectBtn.classList.add('d-none');
+            if(mobSelectAllBtn) mobSelectAllBtn.classList.remove('d-none');
+        } else {
+            normalNav.classList.remove('d-none');
+            selectionNav.classList.add('d-none');
+            selectionNav.classList.remove('d-flex');
+            
+            if(mobFilterDrop) mobFilterDrop.classList.remove('d-none');
+            if(mobSelectBtn) mobSelectBtn.classList.remove('d-none');
+            if(mobSelectAllBtn) mobSelectAllBtn.classList.add('d-none');
+            
+            clearBulkSelection();
+        }
+
+        document.querySelectorAll('.selection-ui').forEach(el => el.style.display = isSelectionMode ? 'table-cell' : 'none');
+        document.querySelectorAll('.number-ui').forEach(el => el.style.display = isSelectionMode ? 'none' : 'table-cell');
+        
+        updateSelectionCount();
+        
+        if (currentView === 'database') renderTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+        if (currentView === 'resolved') renderResolvedTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+    }
+
+    function toggleRowSelection(cb) {
+        if(cb.checked) selectedBugs.add(cb.value);
+        else selectedBugs.delete(cb.value);
+        updateSelectionCount();
+        checkBulkState();
+    }
+
+    function selectAllGlobally() {
+        if (selectedBugs.size === currentFilteredBugs.length) {
+            selectedBugs.clear();
+        } else {
+            currentFilteredBugs.forEach(b => selectedBugs.add(b.bug_id));
+        }
+        updateSelectionCount();
+        checkBulkState();
+        
+        if (currentView === 'database') renderTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+        if (currentView === 'resolved') renderResolvedTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+    }
+
+    function toggleAllChecks(masterCb) {
+        if (masterCb.checked) {
+            currentFilteredBugs.forEach(b => selectedBugs.add(b.bug_id));
+        } else {
+            selectedBugs.clear();
+        }
+        updateSelectionCount();
+        checkBulkState();
+        
+        if (currentView === 'database') renderTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+        if (currentView === 'resolved') renderResolvedTable(currentFilteredBugs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage));
+    }
+
+    function updateSelectionCount() {
+        const count = selectedBugs.size;
+        document.getElementById('selection-count-text').innerText = `${count}/${currentFilteredBugs.length} Selected`;
+        document.getElementById('bulk-count').innerText = count;
+    }
+
+    function checkBulkState() {
+        const bulkBar = document.getElementById('bulk-action-bar');
+        if (selectedBugs.size > 0) {
+            bulkBar.classList.add('show');
+        } else {
+            bulkBar.classList.remove('show');
+            const selectAllCb = document.getElementById('selectAllCheckbox');
+            const selectAllCbRes = document.getElementById('selectAllCheckboxRes');
+            if(selectAllCb) selectAllCb.checked = false;
+            if(selectAllCbRes) selectAllCbRes.checked = false;
+        }
+    }
+
+    function clearBulkSelection() {
+        selectedBugs.clear();
+        updateSelectionCount();
+        document.getElementById('bulk-action-bar').classList.remove('show');
+        const selectAllCb = document.getElementById('selectAllCheckbox');
+        const selectAllCbRes = document.getElementById('selectAllCheckboxRes');
+        if(selectAllCb) selectAllCb.checked = false;
+        if(selectAllCbRes) selectAllCbRes.checked = false;
+        
+        document.querySelectorAll('.bug-row-cb').forEach(cb => cb.checked = false);
+    }
+
+    // --- SECURE BULK ACTION LOGIC ---
+    let currentBulkAction = null;
+    let currentBulkKeyword = "";
+    let currentSingleBugId = null;
+    
+    window.openSingleConfirm = function(bugId, action, keyword, colorClass) {
+        currentSingleBugId = bugId;
+        currentBulkAction = action;
+        currentBulkKeyword = keyword;
+        
+        document.getElementById('bulkConfirmMessage').innerHTML = `If you want to ${action} this ticket, type <strong class="user-select-none">"${keyword}"</strong> and click Confirm.`;
+        
+        const input = document.getElementById('bulkConfirmInput');
+        input.value = '';
+        
+        const btn = document.getElementById('bulkConfirmExecuteBtn');
+        btn.className = `btn btn-sm px-4 ${colorClass} disabled`;
+        btn.disabled = true;
+        btn.innerText = keyword;
+        
+        input.oninput = (e) => {
+            if(e.target.value.trim().toLowerCase() === keyword.toLowerCase()) {
+                btn.classList.remove('disabled');
+                btn.disabled = false;
+            } else {
+                btn.classList.add('disabled');
+                btn.disabled = true;
+            }
+        };
+        
+        const modalEl = document.getElementById('bulkConfirmModal');
+        let modal = bootstrap.Modal.getInstance(modalEl);
+        if (!modal) modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    };
+
+    window.openBulkConfirm = function(action, keyword, colorClass) {
+        if(selectedBugs.size === 0) return;
+        currentSingleBugId = null; 
+        currentBulkAction = action;
+        currentBulkKeyword = keyword;
+        
+        document.getElementById('bulkConfirmMessage').innerHTML = `If you want to ${action} the selected tickets, type <strong class="user-select-none">"${keyword}"</strong> and click Confirm.`;
+        
+        const input = document.getElementById('bulkConfirmInput');
+        input.value = '';
+        
+        const btn = document.getElementById('bulkConfirmExecuteBtn');
+        btn.className = `btn btn-sm px-4 ${colorClass} disabled`;
+        btn.disabled = true;
+        btn.innerText = keyword;
+        
+        input.oninput = (e) => {
+            if(e.target.value.trim().toLowerCase() === keyword.toLowerCase()) {
+                btn.classList.remove('disabled');
+                btn.disabled = false;
+            } else {
+                btn.classList.add('disabled');
+                btn.disabled = true;
+            }
+        };
+        
+        const modalEl = document.getElementById('bulkConfirmModal');
+        let modal = bootstrap.Modal.getInstance(modalEl);
+        if (!modal) modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+
+    document.getElementById('bulkConfirmExecuteBtn').onclick = async () => {
+        const btn = document.getElementById('bulkConfirmExecuteBtn');
+        if(btn.disabled) return;
+        
+        if (currentSingleBugId) {
+             let finalStatus = currentBulkKeyword;
+             if ((finalStatus === 'Resolved' || finalStatus === 'Closed') && currentUser.roleVal !== 'manager') {
+                 finalStatus = 'Pending Approval';
+             }
+             
+             const bug = allBugs.find(b => b.bug_id === currentSingleBugId);
+             const response = await executeApiSafe(fetchWithTimeout(`/api/bugs/${currentSingleBugId}`, { 
+                 method: 'PUT', 
+                 headers: {'Content-Type': 'application/json'},
+                 body: JSON.stringify({...bug, status: finalStatus, author: currentUser.name}),
+                 timeout: 5000
+             }));
+
+             if (response) {
+                 bootstrap.Modal.getInstance(document.getElementById('bulkConfirmModal')).hide();
+                 fetchAppData();
+                 checkUnreadNotifications(`${currentSingleBugId} STATUS UPDATED`);
+             }
+             return;
+        }
+
+        const ids = Array.from(selectedBugs);
+        let endpoint = currentBulkAction === 'delete' ? '/api/bugs/bulk/delete' : '/api/bugs/bulk/status';
+        let method = currentBulkAction === 'delete' ? 'POST' : 'PUT';
+        
+        let payloadStatus = currentBulkKeyword;
+        if ((payloadStatus === 'Resolved' || payloadStatus === 'Closed') && currentUser.roleVal !== 'manager') {
+            payloadStatus = 'Pending Approval';
+        }
+
+        let payload = { bug_ids: ids, author: currentUser.name };
+        if (currentBulkAction !== 'delete') payload.status = payloadStatus; 
+        
+        const response = await executeApiSafe(fetchWithTimeout(endpoint, { 
+            method: method, 
+            headers: {'Content-Type': 'application/json'}, 
+            body: JSON.stringify(payload), 
+            timeout: 5000 
+        }));
+
+        if (response) {
+            bootstrap.Modal.getInstance(document.getElementById('bulkConfirmModal')).hide();
+            if(isSelectionMode) toggleSelectionMode(); 
+            else clearBulkSelection();
+            fetchAppData();
+            
+            if(currentBulkAction === 'delete') checkUnreadNotifications(`${ids.length} TICKETS DELETED`);
+            else checkUnreadNotifications(`${ids.length} TICKETS UPDATED`);
+        }
+    };
+
+
+    window.handleStatusChange = function(bugId, selectElement) {
+        const newStatus = selectElement.value;
+        if (newStatus === 'Resolved' || newStatus === 'Closed' || newStatus === 'Pending Approval' || newStatus === 'Recheck' || newStatus === 'Delete') {
+            const bug = allBugs.find(b => b.bug_id === bugId);
+            selectElement.value = bug.status; 
+            
+            let action = newStatus.toLowerCase();
+            let color = newStatus === 'Closed' ? 'btn-secondary' : newStatus === 'Delete' ? 'btn-danger' : newStatus === 'Recheck' ? 'btn-warning' : 'btn-success';
+            
+            openSingleConfirm(bugId, action, newStatus, color);
+        } else {
+            updateStage(bugId, newStatus);
+        }
+    };
+
+    function renderProgressBoard(bugsArray) {
+        const container = document.getElementById('progress-cards-container');
+        container.innerHTML = '';
+        if(bugsArray.length === 0) { container.innerHTML = '<div class="col-12 text-center py-5 text-muted">No tickets match criteria.</div>'; return; }
+
+        bugsArray.forEach(bug => {
+            let bgClass = bug.status.replace(/\s+/g, '');
+            let cardColorClass = `card-status-${bgClass}`;
+            
+            const commentsCount = bug.comments ? bug.comments.length : 0;
+            const resDate = getResolutionDate(bug);
+            
+            let latestCommentHtml = '';
+            if (bug.comments && bug.comments.length > 0) {
+                const lastC = bug.comments[bug.comments.length - 1];
+                let cleanComment = lastC.text.replace(/<[^>]*>?/gm, ''); 
+                latestCommentHtml = `
+                <div class="mt-2 p-2 rounded text-main" style="background: rgba(128,128,128,0.05); font-size: 10px; border: 1px solid var(--border);">
+                    <span class="text-primary fw-bold">${lastC.author}:</span> <span class="text-muted text-truncate d-inline-block w-100" style="vertical-align: bottom;">${cleanComment}</span>
+                </div>`;
+            }
+
+            // --- STRICT PROGRESS BOARD DROPDOWN OPTIONS ---
+            let statusOptionsHtml = `<option value="Open" ${bug.status==='Open'?'selected':''}>Open</option>
+                                     <option value="In Progress" ${bug.status==='In Progress'?'selected':''}>In Progress</option>
+                                     <option value="Paused" ${bug.status==='Paused'?'selected':''}>Paused</option>`;
+            
+            if (currentUser.roleVal === 'manager') {
+                statusOptionsHtml += `<option value="Resolved" ${bug.status==='Resolved'||bug.status==='Fixed'?'selected':''}>Resolved</option>
+                                      <option value="Closed" ${bug.status==='Closed'?'selected':''}>Closed</option>`;
+            } else if (currentUser.roleVal === 'developer' || currentUser.roleVal === 'tester') {
+                statusOptionsHtml += `<option value="Resolved" ${bug.status==='Resolved'||bug.status==='Fixed'?'selected':''}>Resolved</option>`;
+                if(bug.status === 'Closed') statusOptionsHtml += `<option value="Closed" selected disabled>Closed</option>`;
+            } else {
+                if(bug.status === 'Resolved' || bug.status === 'Fixed') statusOptionsHtml += `<option value="Resolved" selected disabled>Resolved</option>`;
+                if(bug.status === 'Closed') statusOptionsHtml += `<option value="Closed" selected disabled>Closed</option>`;
+            }
+
+            const safeDesc = (bug.description || '').replace(/<[^>]*>?/gm, '');
+
+            container.innerHTML += `
+                <div class="col-md-4 col-xl-3 mb-3">
+                    <div class="card shadow-sm bordered-card h-100 d-flex flex-column ${cardColorClass}" style="background: var(--surface); cursor: pointer;" onclick="openDetailsModal('${bug.bug_id}')">
+                        <div class="card-body d-flex flex-column flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h6 class="fw-bold text-main m-0">${bug.bug_id}</h6>
+                                    <small class="text-muted" style="font-size:9px;">${bug.project || 'General'} | ${bug.tag}</small>
+                                </div>
+                                <span class="badge bg-secondary" style="font-size:9px;">${bug.priority}</span>
+                            </div>
+                            <p class="text-muted" style="font-size: 12px; height: 40px; overflow: hidden; text-overflow: ellipsis;">${safeDesc}</p>
+                            
+                            <div class="mt-2 p-2 rounded text-main" style="background: rgba(128,128,128,0.05); font-size: 10px; border: 1px solid var(--border);">
+                                <div class="d-flex justify-content-between mb-1"><span class="text-muted">Created:</span> <strong>${formatDate(bug.created_at)}</strong></div>
+                                ${ resDate 
+                                   ? `<div class="d-flex justify-content-between"><span class="text-success">Resolved:</span> <strong>${formatDate(resDate)}</strong></div>` 
+                                   : `<div class="d-flex justify-content-between"><span class="text-info">Updated:</span> <strong>${formatDate(getLastUpdated(bug))}</strong></div>` 
+                                }
+                            </div>
+                            
+                            ${latestCommentHtml}
+
+                            <div class="d-flex justify-content-between align-items-center mt-auto mb-2 pt-3 text-main">
+                                <small class="fw-bold" style="font-size:11px;">${bug.assignee || 'Unassigned'}</small>
+                                <span class="badge border text-muted surface-bg" style="font-size:10px;"><i class="fa-regular fa-comments"></i> ${commentsCount}</span>
+                            </div>
+
+                            <div class="pt-2 border-top admin-only" style="border-color: var(--border) !important;">
+                                <select class="form-select form-select-sm fw-bold status-select status-${bgClass}" onclick="event.stopPropagation()" onchange="handleStatusChange('${bug.bug_id}', this)" style="border:none; cursor:pointer;">
+                                    ${statusOptionsHtml}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function openDetailsModal(bugId) {
+        const bug = allBugs.find(b => b.bug_id === bugId);
+        if(!bug) return;
+
+        let progress = 20; let pColor = 'bg-success';
+        if(bug.status === 'In Progress') { progress = 50; pColor = 'bg-warning'; }
+        if(bug.status === 'Paused') { progress = 50; pColor = 'bg-danger'; }
+        if(bug.status === 'Resolved' || bug.status === 'Fixed') { progress = 80; pColor = 'bg-success'; }
+        if(bug.status === 'Closed') { progress = 100; pColor = 'bg-primary'; }
+
+        // Using getSafeDate to parse comments safely
+        let commentsHtml = bug.comments && bug.comments.length ? bug.comments.map(c => `
+            <div class="comment-bubble mb-2">
+                <div class="comment-meta"><strong>${c.author}</strong> <span class="badge bg-secondary" style="font-size:8px;">${c.role}</span> <span>${getSafeDate(c.timestamp).toLocaleString()}</span></div>
+                <div class="mt-1">${c.text}</div> 
+            </div>
+        `).join('') : '<div class="text-muted" style="font-size:11px;">No comments yet.</div>';
+
+        let filesHtml = '';
+        if (bug.attachments && bug.attachments.length > 0) {
+            filesHtml = bug.attachments.map(f => `<span class="badge bg-secondary opacity-75 me-1"><i class="fa-solid fa-paperclip"></i> ${f}</span>`).join('');
+        } else { filesHtml = '-'; }
+
+        const safeDesc = bug.description || 'No description provided.';
+
+        document.getElementById('detailsModalBody').innerHTML = `
+            <div class="row mb-3 p-3 rounded text-main" style="background: var(--sidebar-hover); font-size: 13px;">
+                <div class="col-sm-6 mb-2"><strong>#ID:</strong> <span class="text-primary">${bug.bug_id}</span></div>
+                <div class="col-sm-6 mb-2"><strong>Project:</strong> ${bug.project || 'General'}</div>
+                
+                <div class="col-12 mb-2 pb-2 border-bottom border-secondary-subtle">
+                    <strong>Description:</strong> 
+                    <div class="mt-2 surface-bg p-2 border rounded text-main">${safeDesc}</div> 
+                </div>
+                
+                <div class="col-sm-6 mb-2"><strong>Status:</strong> ${bug.status}</div>
+                <div class="col-sm-6 mb-2"><strong>Priority:</strong> ${bug.priority}</div>
+                <div class="col-sm-6 mb-2"><strong>Tag:</strong> <span class="badge bg-secondary opacity-75">${bug.tag || '-'}</span></div>
+                <div class="col-sm-6 mb-2"><strong>Created:</strong> ${formatDate(bug.created_at)}</div>
+                <div class="col-sm-6 mb-2"><strong>Assignee:</strong> ${bug.assignee || 'Unassigned'}</div>
+                
+                <div class="col-sm-6 mb-2"><strong>Related:</strong> <span class="text-info">${bug.related_bug || '-'}</span></div>
+                <div class="col-12 mt-2 pt-2 border-top border-secondary-subtle"><strong>Files:</strong> ${filesHtml}</div>
+            </div>
+            
+            <h6 class="fw-bold mt-3 text-main">Resolution Progress</h6>
+            <div class="progress mb-4" style="height: 20px;">
+              <div class="progress-bar ${pColor} progress-bar-striped progress-bar-animated fw-bold" style="width: ${progress}%">${progress}%</div>
+            </div>
+
+            <h6 class="fw-bold text-main"><i class="fa-regular fa-comments text-primary me-2"></i> Comments</h6>
+            <div class="comment-box mb-2">${commentsHtml}</div>
+            
+            <div class="mt-2 create-btn">
+                <div id="detailsCommentText" class="form-control mb-2" contenteditable="true" style="min-height: 50px; border-radius:8px; font-size: 12px; background: var(--surface); color: var(--text-main)" placeholder="Add a comment... (Rich text supported)"></div>
+                <button class="btn btn-primary btn-sm w-100 fw-bold" onclick="postCommentFromDetails('${bug.bug_id}')"><i class="fa-regular fa-paper-plane me-2"></i> Send Comment</button>
+            </div>
+        `;
+        
+        let historyHtml = '';
+        if(bug.history && bug.history.length > 0) {
+            [...bug.history].reverse().forEach(h => {
+                const date = getSafeDate(h.timestamp).toLocaleString();
+                historyHtml += `
+                    <div class="border-start border-3 border-info ps-3 mb-3">
+                        <div style="font-size:11px;" class="text-muted mb-1">${date} - <strong>${h.author || 'System'}</strong></div>
+                        <div class="text-main fw-medium" style="font-size:13px;">${h.action}</div>
+                    </div>
+                `;
+            });
+        } else {
+            historyHtml = '<div class="text-muted">No history found.</div>';
+        }
+        document.getElementById('auditTrailBody').innerHTML = historyHtml;
+        
+        const detailsModalEl = document.getElementById('detailsModal');
+        let modal = bootstrap.Modal.getInstance(detailsModalEl);
+        if(!modal) modal = new bootstrap.Modal(detailsModalEl);
+        modal.show();
+    }
+
+    function renderCharts() {
+        if (!document.getElementById('statusChart')) return;
+        
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        Chart.defaults.color = isDark ? '#aaaaaa' : '#666666'; 
+
+        const projectFilter = document.getElementById('projectSelector') ? document.getElementById('projectSelector').value : 'All Projects';
+        const priorityFilter = document.getElementById('priorityFilter') ? document.getElementById('priorityFilter').value : 'all';
+
+        const statsBugs = allBugs.filter(bug => {
+            if (projectFilter !== 'All Projects' && (bug.project || 'General') !== projectFilter) return false;
+            if (priorityFilter !== 'all' && bug.priority !== priorityFilter) return false;
+            return true;
+        });
+
+        const statusCounts = { 'Open': 0, 'In Progress': 0, 'Paused': 0, 'Resolved': 0, 'Closed': 0 };
+        const priorityCounts = { 'Low': 0, 'Medium': 0, 'High': 0, 'Critical': 0 };
+        const devCounts = {};
+
+        statsBugs.forEach(bug => {
+            let st = bug.status; if(st==='Fixed') st='Resolved';
+            if(statusCounts[st] !== undefined) statusCounts[st]++;
+            if(priorityCounts[bug.priority] !== undefined) priorityCounts[bug.priority]++;
+            if((st === 'Resolved' || st === 'Closed') && bug.assignee) {
+                devCounts[bug.assignee] = (devCounts[bug.assignee] || 0) + 1;
+            }
+        });
+
+        const ctxStatus = document.getElementById('statusChart').getContext('2d');
+        if(statusChartInstance) statusChartInstance.destroy();
+        statusChartInstance = new Chart(ctxStatus, {
+            type: 'doughnut',
+            data: { labels: ['Open', 'In Progress', 'Paused', 'Resolved/Closed'], datasets: [{ data: [statusCounts['Open'], statusCounts['In Progress'], statusCounts['Paused'], statusCounts['Resolved']+statusCounts['Closed']], backgroundColor: ['#22c55e', '#eab308', '#ef4444', '#8b5cf6'], borderWidth: isDark ? 2 : 0, borderColor: '#111' }] },
+            options: { cutout: '65%', plugins: { legend: { position: 'bottom' } }, responsive: true, maintainAspectRatio: false }
+        });
+
+        const ctxPriority = document.getElementById('priorityChart').getContext('2d');
+        if(priorityChartInstance) priorityChartInstance.destroy();
+        priorityChartInstance = new Chart(ctxPriority, {
+            type: 'bar',
+            data: { labels: ['Low', 'Medium', 'High', 'Critical'], datasets: [{ label: 'Total Tickets', data: [priorityCounts['Low'], priorityCounts['Medium'], priorityCounts['High'], priorityCounts['Critical']], backgroundColor: ['#3b82f6', '#f59e0b', '#f97316', '#ef4444'], borderRadius: 6 }] },
+            options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }, plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false }
+        });
+
+        const devLabels = Object.keys(devCounts); const devData = Object.values(devCounts);
+        const ctxDev = document.getElementById('devChart').getContext('2d');
+        if(devChartInstance) devChartInstance.destroy();
+        devChartInstance = new Chart(ctxDev, {
+            type: 'bar',
+            data: { labels: devLabels, datasets: [{ label: 'Resolved Bugs', data: devData, backgroundColor: '#8a9ffd', borderRadius: 6}] },
+            options: { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }, plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false }
+        });
+        
+        let lbText = "<strong>Leaderboard:</strong> ";
+        let sortedDevs = Object.entries(devCounts).sort((a,b)=>b[1]-a[1]);
+        if(sortedDevs.length > 0) {
+            sortedDevs.forEach(d => lbText += `${d[0]} (${d[1]}), `);
+            document.getElementById('leaderboard').innerHTML = lbText.slice(0, -2);
+        } else { document.getElementById('leaderboard').innerHTML = "No bugs resolved in this project yet."; }
+    }
+
+    async function updateStage(bugId, newStatus) {
+        const bug = allBugs.find(b => b.bug_id === bugId);
+        if(!bug) return;
+        const data = { ...bug, status: newStatus, author: currentUser.name };
+        
+        await executeApiSafe(fetchWithTimeout(`/api/bugs/${bugId}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), timeout: 5000 }));
+        fetchAppData(); 
+        checkUnreadNotifications(`${bugId} STATUS UPDATED`);
+    }
+
+    function openCreateModal() {
+        const assigneeSel = document.getElementById('bugAssignee');
+        let found = false;
+        for(let i=0; i<assigneeSel.options.length; i++){
+            if(assigneeSel.options[i].value === currentUser.name) found = true;
+        }
+        if(!found) {
+            const opt = document.createElement('option');
+            opt.value = currentUser.name;
+            opt.innerHTML = currentUser.name;
+            assigneeSel.appendChild(opt);
+        }
+        assigneeSel.value = currentUser.name;
+        
+        const modal = new bootstrap.Modal(document.getElementById('createBugModal'));
+        modal.show();
+    }
+
+    document.getElementById('createBugForm').addEventListener('submit', async (e) => {
+        e.preventDefault(); 
+        
+        const richComment = quillCreate.root.innerHTML;
+        const fileInput = document.getElementById('bugAttachments');
+        let fileNames = [];
+        for (let i = 0; i < fileInput.files.length; i++) { fileNames.push(fileInput.files[i].name); }
+
+        const data = {
+            project: document.getElementById('bugProject').value,
+            tag: document.getElementById('bugTag').value,
+            description: document.getElementById('bugDescription').value, 
+            related_bug: document.getElementById('bugRelated').value,
+            attachments: fileNames,
+            status: 'Open',
+            priority: document.getElementById('bugPriority').value,
+            due_date: document.getElementById('bugDueDate').value,
+            assignee: document.getElementById('bugAssignee').value,
+            author: currentUser.name,
+            role: currentUser.role, 
+            comment: richComment 
+        };
+        
+        const response = await executeApiSafe(fetchWithTimeout('/api/bugs', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), timeout: 5000 }));
+        if (response) {
+            const resData = await response.json();
+            bootstrap.Modal.getInstance(document.getElementById('createBugModal')).hide();
+            document.getElementById('createBugForm').reset();
+            quillCreate.root.innerHTML = ''; 
+            fetchAppData(); 
+            checkUnreadNotifications(`${resData.bug.bug_id} HAS BEEN CREATED`);
+        }
+    });
+
+    function openEditModal(bugId) {
+        const bug = allBugs.find(b => b.bug_id === bugId);
+        if (bug) {
+            document.getElementById('editBugId').value = bug.bug_id;
+            document.getElementById('editBugProject').value = bug.project || 'General';
+            document.getElementById('editBugDescription').value = bug.description || '';
+            document.getElementById('editBugStatus').value = bug.status === 'Fixed' ? 'Resolved' : bug.status;
+            document.getElementById('editBugPriority').value = bug.priority;
+            document.getElementById('editBugTag').value = bug.tag || 'Frontend';
+            document.getElementById('editBugAssignee').value = bug.assignee || 'Admin';
+            
+            const modalEl = document.getElementById('editBugModal');
+            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            modal.show();
+        }
+    }
+
+    document.getElementById('editBugForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const bugId = document.getElementById('editBugId').value;
+        let finalStatus = document.getElementById('editBugStatus').value;
+        
+        if ((finalStatus === 'Resolved' || finalStatus === 'Closed') && currentUser.roleVal !== 'manager') {
+             finalStatus = 'Pending Approval';
+        }
+
+        const data = {
+            project: document.getElementById('editBugProject').value,
+            description: document.getElementById('editBugDescription').value, 
+            status: finalStatus,
+            priority: document.getElementById('editBugPriority').value,
+            tag: document.getElementById('editBugTag').value,
+            assignee: document.getElementById('editBugAssignee').value,
+            author: currentUser.name
+        };
+        
+        const response = await executeApiSafe(fetchWithTimeout(`/api/bugs/${bugId}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), timeout: 5000 }));
+        if (response) {
+            bootstrap.Modal.getInstance(document.getElementById('editBugModal')).hide();
+            fetchAppData(); 
+            checkUnreadNotifications(`${bugId} HAS BEEN UPDATED`);
+        }
+    });
+    
+    async function postCommentFromDetails(bugId) {
+        const textInput = document.getElementById('detailsCommentText');
+        const text = textInput.innerHTML.trim(); 
+        if(!text || text === '<br>') return;
+        
+        const payload = { text: text, author: currentUser.name, role: currentUser.role };
+        
+        const response = await executeApiSafe(fetchWithTimeout(`/api/bugs/${bugId}/comments`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), timeout: 5000 }));
+        if(response) {
+            textInput.innerHTML = '';
+            fetchAppData(); 
+            setTimeout(() => { openDetailsModal(bugId); }, 200); 
+        }
+    }
+
+    // --- NOTIFICATION & UNREAD TRACKING LOGIC ---
+    let isNotifSliderOpen = true;
+    function toggleNotifSlider() {
+        const container = document.getElementById('notif-slider-container');
+        const arrow = document.getElementById('notif-slider-arrow');
+        isNotifSliderOpen = !isNotifSliderOpen;
+        
+        if (isNotifSliderOpen) {
+            container.classList.remove('closed');
+            arrow.classList.remove('fa-chevron-left');
+            arrow.classList.add('fa-chevron-right');
+        } else {
+            container.classList.add('closed');
+            arrow.classList.remove('fa-chevron-right');
+            arrow.classList.add('fa-chevron-left');
+        }
+    }
+
+    async function checkUnreadNotifications(actionMsg = null) {
+        try {
+            const res = await fetchWithTimeout('/api/logs', { timeout: 3000 });
+            if(res && res.ok) {
+                let logs = await res.json();
+                
+                // Uses getSafeDate to guarantee the sort works perfectly across all browsers
+                logs.sort((a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime());
+                
+                const storageKey = 'bitsLastSeen_' + currentUser.name;
+                const lastSeenTime = localStorage.getItem(storageKey) || 0;
+                
+                const unreadLogs = logs.filter(l => getSafeDate(l.timestamp).getTime() > parseInt(lastSeenTime));
+                const unreadCount = unreadLogs.length;
+                
+                const msgEl = document.getElementById('notif-slider-msg');
+                const bellIndicator = document.getElementById('bell-indicator');
+                
+                if(bellIndicator) {
+                    bellIndicator.style.display = unreadCount > 0 ? 'block' : 'none';
+                }
+
+                if(msgEl) {
+                    if(actionMsg) {
+                        msgEl.innerText = actionMsg;
+                        msgEl.classList.add('text-primary'); 
+                        
+                        if(!isNotifSliderOpen) toggleNotifSlider();
+                        
+                        setTimeout(() => {
+                            msgEl.innerText = unreadCount > 0 ? `${unreadCount} New Alerts` : `0 Notifications`;
+                            msgEl.classList.remove('text-primary');
+                        }, 5000);
+                    } else {
+                        if (!msgEl.classList.contains('text-primary')) {
+                            msgEl.innerText = unreadCount > 0 ? `${unreadCount} New Alerts` : `0 Notifications`;
+                        }
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn("Silent log fetch failed:", err);
+        }
+    }
+
+    async function openHistoryModal() {
+        const historyModalEl = document.getElementById('historyModal');
+        const modal = bootstrap.Modal.getInstance(historyModalEl) || new bootstrap.Modal(historyModalEl);
+        modal.show();
+        
+        localStorage.setItem('bitsLastSeen_' + currentUser.name, Date.now());
+        document.getElementById('bell-indicator').style.display = 'none';
+        checkUnreadNotifications(); 
+        
+        const newBody = document.getElementById('new-notif-body');
+        const radarBody = document.getElementById('radar-body');
+        const histBody = document.getElementById('history-body');
+        
+        const response = await executeApiSafe(fetchWithTimeout('/api/logs', { timeout: 5000 }));
+        if (response) {
+            let logs = await response.json();
+            
+            logs.sort((a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime());
+            
+            if (!logs || logs.length === 0) { 
+                newBody.innerHTML = '<div class="text-center text-muted py-4">No new notifications.</div>'; 
+                radarBody.innerHTML = '<div class="text-center text-muted py-4">No system updates.</div>'; 
+                histBody.innerHTML = '<div class="text-center text-muted py-4">No global activity yet.</div>'; 
+                return; 
+            }
+
+            const newAlerts = logs.filter(l => l.action === 'CREATED');
+            const radarUpdates = logs.filter(l => l.action !== 'CREATED');
+
+            newBody.innerHTML = buildLogHtml(newAlerts, "No new tickets created.");
+            radarBody.innerHTML = buildLogHtml(radarUpdates, "No ticket status updates found.");
+            histBody.innerHTML = buildLogHtml(logs, "No history found.");
+
+        } else {
+            newBody.innerHTML = '<div class="text-center text-muted py-4">Could not load notifications.</div>';
+            radarBody.innerHTML = '<div class="text-center text-muted py-4">Could not load notifications.</div>';
+            histBody.innerHTML = '<div class="text-center text-muted py-4">Could not load notifications.</div>';
+        }
+    }
+
+    function buildLogHtml(logArray, emptyMsg) {
+        if(logArray.length === 0) return `<div class="text-center text-muted py-4">${emptyMsg}</div>`;
+        
+        let html = '<ul class="list-group list-group-flush">';
+        logArray.forEach((log) => {
+            const date = getSafeDate(log.timestamp).toLocaleString();
+            let icon = log.action === 'CREATED' ? 'fa-plus-circle text-success' : log.action.includes('DELETE') ? 'fa-trash-can text-danger' : 'fa-pen-to-square text-warning';
+            
+            html += `
+                <li class="list-group-item bg-transparent px-1" style="font-size: 0.9rem; border-color: var(--border);">
+                    <div class="d-flex w-100 justify-content-between">
+                        <h6 class="mb-1 fw-bold text-main"><i class="fa-solid ${icon} me-2"></i> ${log.bug_id} (${log.action})</h6>
+                        <small class="text-muted" style="font-size: 0.7rem;">${date}</small>
+                    </div>
+                    <p class="mb-1 text-muted" style="font-size: 0.8rem;">${log.description}</p>
+                </li>
+            `;
+        });
+        html += '</ul>';
+        return html;
+    }
+
+    // --- CANVAS ANIMATION SCRIPT (LOGIN ONLY) ---
+    const canvas = document.getElementById('combinedCanvas');
+    const ctx = canvas.getContext('2d');
+    let canvasAnimationId = null;
+
+    const canvasConfig = {
+        traceCount: 80, traceSpeed: 1.5, traceMaxLength: 100, traceTurnProbability: 0.04,
+        frameCount: 10, frameSpeedLimit: 0.6
+    };
+
+    const traceColors = [
+        { base: '59, 130, 246', glow: '#3b82f6' }, { base: '34, 197, 94', glow: '#22c55e' },  
+        { base: '239, 68, 68', glow: '#ef4444' }, { base: '245, 158, 11', glow: '#f59e0b' }  
+    ];
+    const ticketLabels = ['BUG-404', 'PR-#102', 'SYS-WARN', 'REQ-88', 'FIX-219', 'ISSUE-07', 'ERR-500', 'TICKET-99'];
+
+    let traces = [];
+    let frames = [];
+
+    class Trace {
+        constructor() { this.reset(); }
+        reset() {
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.history = [{x: this.x, y: this.y}];
+            this.colorProfile = traceColors[Math.floor(Math.random() * traceColors.length)];
+            const initialAngles = [0, 45, 90, 135, 180, 225, 270, 315];
+            this.angle = initialAngles[Math.floor(Math.random() * initialAngles.length)] * (Math.PI / 180);
+        }
+        update() {
+            this.x += Math.cos(this.angle) * canvasConfig.traceSpeed;
+            this.y += Math.sin(this.angle) * canvasConfig.traceSpeed;
+            let wrapped = false;
+            if (this.x > canvas.width + 10) { this.x = -10; wrapped = true; } 
+            else if (this.x < -10) { this.x = canvas.width + 10; wrapped = true; }
+            if (this.y > canvas.height + 10) { this.y = -10; wrapped = true; } 
+            else if (this.y < -10) { this.y = canvas.height + 10; wrapped = true; }
+            if (wrapped) this.history = [{x: this.x, y: this.y}];
+            else this.history.push({x: this.x, y: this.y});
+            if (this.history.length > canvasConfig.traceMaxLength) this.history.shift();
+            if (Math.random() < canvasConfig.traceTurnProbability) {
+                const turns = [-Math.PI/2, -Math.PI/4, Math.PI/4, Math.PI/2];
+                this.angle += turns[Math.floor(Math.random() * turns.length)];
+            }
+        }
+        draw() {
+            if (this.history.length < 2) return;
+            ctx.lineWidth = 1;
+            for (let i = 0; i < this.history.length - 1; i++) {
+                ctx.beginPath();
+                ctx.moveTo(this.history[i].x, this.history[i].y);
+                ctx.lineTo(this.history[i+1].x, this.history[i+1].y);
+                const opacity = (i / this.history.length) * 0.5;
+                ctx.strokeStyle = `rgba(${this.colorProfile.base}, ${opacity})`;
+                ctx.stroke();
+            }
+            const head = this.history[this.history.length - 1];
+            ctx.beginPath();
+            ctx.arc(head.x, head.y, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = this.colorProfile.glow;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = this.colorProfile.glow;
+            ctx.fill();
+            ctx.shadowBlur = 0; 
+        }
+    }
+
+    class Card {
+        constructor() { this.reset(); this.age = Math.random() * this.lifespan; }
+        reset() {
+            this.width = Math.random() * 160 + 100;
+            this.height = Math.random() * 90 + 50;
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.label = ticketLabels[Math.floor(Math.random() * ticketLabels.length)];
+            this.vx = (Math.random() * canvasConfig.frameSpeedLimit + 0.1) * (Math.random() < 0.5 ? 1 : -1);
+            this.vy = (Math.random() - 0.5) * (canvasConfig.frameSpeedLimit / 2);
+            this.age = 0;
+            this.lifespan = Math.random() * 600 + 400; 
+        }
+        update() {
+            this.x += this.vx; this.y += this.vy; this.age++;
+            if (this.age >= this.lifespan) this.reset();
+        }
+        draw() {
+            const lifeProgress = this.age / this.lifespan;
+            let alpha = 1;
+            if (lifeProgress < 0.15) alpha = lifeProgress / 0.15; 
+            else if (lifeProgress > 0.85) alpha = (1 - lifeProgress) / 0.15; 
+
+            ctx.globalAlpha = alpha;
+            const cardFillColor = isLightMode ? '#ffffff' : '#000000';
+            const borderColor = isLightMode ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.9)';
+            const textColor = isLightMode ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.6)';
+
+            ctx.fillStyle = cardFillColor;
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(this.x, this.y, this.width, this.height);
+            
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y + 24);
+            ctx.lineTo(this.x + this.width, this.y + 24);
+            ctx.stroke();
+
+            ctx.font = "12px monospace";
+            ctx.fillStyle = textColor;
+            ctx.fillText(this.label, this.x + 8, this.y + 16);
+            
+            ctx.beginPath();
+            ctx.moveTo(this.x + 10, this.y + 40);
+            ctx.lineTo(this.x + this.width - 20, this.y + 40);
+            ctx.moveTo(this.x + 10, this.y + 55);
+            ctx.lineTo(this.x + (this.width / 1.5), this.y + 55);
+            ctx.strokeStyle = textColor; 
+            ctx.stroke();
+            ctx.globalAlpha = 1.0; 
+        }
+    }
+
+    function resizeCanvas() {
+        if(!canvas) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        traces = []; frames = [];
+        for (let i = 0; i < canvasConfig.traceCount; i++) traces.push(new Trace());
+        for (let i = 0; i < canvasConfig.frameCount; i++) frames.push(new Card());
+    }
+
+    function animateCanvas() {
+        canvasAnimationId = requestAnimationFrame(animateCanvas);
+        
+        const overlay = document.getElementById('login-overlay');
+        if (overlay.style.display === 'none' || overlay.style.opacity === '0') {
+            return; // Pause drawing when not on login screen
+        }
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        traces.forEach(trace => { trace.update(); trace.draw(); });
+        frames.forEach(frame => { frame.update(); frame.draw(); });
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    animateCanvas();
+</script>
+</body>
+</html>
